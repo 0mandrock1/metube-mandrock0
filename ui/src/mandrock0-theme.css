@@ -1,0 +1,112 @@
+/*
+ * mandrock0 skin for MeTube — single surgical override layer.
+ * Loaded LAST (see angular.json > styles) so it wins over bootstrap.min.css
+ * on equal/greater selector specificity. Consumes the design tokens from
+ * https://files.mandrock.me/web/mandrock0-tokens.css (linked in index.html).
+ *
+ * Dark-only: the same mandrock0 dark tokens are mapped onto BOTH the light
+ * and dark Bootstrap theme scopes, so MeTube's light theme collapses into the
+ * dark skin even if the cookie still says "light". The theme switcher is
+ * hidden as well (see bottom).
+ *
+ * Only the visual layer is touched — no yt-dlp / functional CSS is changed.
+ */
+
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  /* surfaces & text */
+  --bs-body-bg: transparent;               /* let the ambient canvas show through */
+  --bs-body-bg-rgb: 17, 12, 18;
+  --bs-body-color: var(--foreground);
+  --bs-body-color-rgb: 244, 236, 240;
+  --bs-emphasis-color: var(--foreground);
+  --bs-secondary-color: var(--muted-foreground);
+  --bs-tertiary-color: var(--muted-foreground);
+  --bs-secondary-bg: var(--card);
+  --bs-tertiary-bg: var(--secondary);
+
+  /* dark navbar / footer surface */
+  --bs-dark: var(--card);
+  --bs-dark-rgb: 40, 24, 36;
+  --bs-dark-bg-subtle: var(--card);
+
+  /* borders & radius */
+  --bs-border-color: var(--border);
+  --bs-border-color-translucent: var(--border);
+  --bs-border-radius: var(--radius);
+  --bs-border-radius-sm: var(--radius-sm);
+  --bs-border-radius-lg: var(--radius-lg);
+
+  /* accent (purple) */
+  --bs-primary: var(--accent-purple);
+  --bs-primary-rgb: 190, 80, 246;
+  --bs-primary-text-emphasis: var(--accent-purple);
+  --bs-primary-bg-subtle: var(--muted);
+  --bs-primary-border-subtle: var(--border);
+
+  /* links → cyan, hover lime */
+  --bs-link-color: var(--accent-cyan);
+  --bs-link-color-rgb: 90, 210, 235;
+  --bs-link-hover-color: var(--accent-lime);
+  --bs-link-hover-color-rgb: 150, 235, 120;
+
+  /* success → lime, danger → crimson */
+  --bs-success: var(--accent-lime);
+  --bs-success-rgb: 150, 235, 120;
+  --bs-danger: var(--accent-crimson);
+  --bs-danger-rgb: 230, 70, 90;
+
+  --bs-heading-color: var(--foreground);
+}
+
+/* opaque dark base sits under the ambient background canvas (z-index:-1) */
+html {
+  background: var(--background);
+}
+body {
+  background: transparent;
+  color: var(--foreground);
+}
+
+/* primary buttons — bootstrap hardcodes --bs-btn-* on the class, remap them */
+.btn-primary {
+  --bs-btn-bg: var(--accent-purple);
+  --bs-btn-border-color: var(--accent-purple);
+  --bs-btn-color: var(--accent-foreground);
+  --bs-btn-hover-bg: color-mix(in oklch, var(--accent-purple) 85%, black);
+  --bs-btn-hover-border-color: color-mix(in oklch, var(--accent-purple) 85%, black);
+  --bs-btn-hover-color: var(--accent-foreground);
+  --bs-btn-active-bg: color-mix(in oklch, var(--accent-purple) 75%, black);
+  --bs-btn-active-border-color: color-mix(in oklch, var(--accent-purple) 75%, black);
+  --bs-btn-disabled-bg: var(--accent-purple);
+  --bs-btn-disabled-border-color: var(--accent-purple);
+  box-shadow: var(--glow-ambient);
+}
+
+/* input focus ring in mandrock0 accent instead of bootstrap blue */
+.form-control:focus,
+.form-select:focus,
+.btn:focus-visible {
+  border-color: var(--ring);
+  box-shadow: var(--glow-attention);
+}
+
+/* progress bar in accent */
+.progress {
+  --bs-progress-bar-bg: var(--accent-purple);
+}
+
+/* translucent panels so ambient stays subtly visible behind cards/modals */
+.card,
+.modal-content,
+.dropdown-menu {
+  background-color: color-mix(in oklch, var(--card) 88%, transparent);
+  border-color: var(--border);
+}
+
+/* dark-only: hide the light/dark/auto theme switcher entirely */
+.nav-item.dropdown:has(> #theme-select),
+#theme-select {
+  display: none !important;
+}
