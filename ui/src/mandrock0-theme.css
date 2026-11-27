@@ -1,11 +1,11 @@
 /*
- * mandrock0 skin for MeTube — single surgical override layer.
+ * mandrock0 skin for MANDROCKTUBE — single surgical override layer.
  * Loaded LAST (see angular.json > styles) so it wins over bootstrap.min.css
  * on equal/greater selector specificity. Consumes the design tokens from
  * https://files.mandrock.me/web/mandrock0-tokens.css (linked in index.html).
  *
  * Dark-only: the same mandrock0 dark tokens are mapped onto BOTH the light
- * and dark Bootstrap theme scopes, so MeTube's light theme collapses into the
+ * and dark Bootstrap theme scopes, so MANDROCKTUBE's light theme collapses into the
  * dark skin even if the cookie still says "light". The theme switcher is
  * hidden as well (see bottom).
  *
@@ -17,9 +17,9 @@
 [data-bs-theme="dark"] {
   /* surfaces & text */
   --bs-body-bg: transparent;               /* let the ambient canvas show through */
-  --bs-body-bg-rgb: 17, 12, 18;
+
   --bs-body-color: var(--foreground);
-  --bs-body-color-rgb: 244, 236, 240;
+
   --bs-emphasis-color: var(--foreground);
   --bs-secondary-color: var(--muted-foreground);
   --bs-tertiary-color: var(--muted-foreground);
@@ -28,7 +28,7 @@
 
   /* dark navbar / footer surface */
   --bs-dark: var(--card);
-  --bs-dark-rgb: 40, 24, 36;
+
   --bs-dark-bg-subtle: var(--card);
 
   /* borders & radius */
@@ -39,23 +39,23 @@
   --bs-border-radius-lg: var(--radius-lg);
 
   /* accent (purple) */
-  --bs-primary: var(--accent-purple);
-  --bs-primary-rgb: 190, 80, 246;
-  --bs-primary-text-emphasis: var(--accent-purple);
+  --bs-primary: var(--page-accent);
+
+  --bs-primary-text-emphasis: var(--page-accent);
   --bs-primary-bg-subtle: var(--muted);
   --bs-primary-border-subtle: var(--border);
 
   /* links → cyan, hover lime */
   --bs-link-color: var(--accent-cyan);
-  --bs-link-color-rgb: 90, 210, 235;
+
   --bs-link-hover-color: var(--accent-lime);
-  --bs-link-hover-color-rgb: 150, 235, 120;
+
 
   /* success → lime, danger → crimson */
   --bs-success: var(--accent-lime);
-  --bs-success-rgb: 150, 235, 120;
+
   --bs-danger: var(--accent-crimson);
-  --bs-danger-rgb: 230, 70, 90;
+
 
   --bs-heading-color: var(--foreground);
 }
@@ -71,16 +71,16 @@ body {
 
 /* primary buttons — bootstrap hardcodes --bs-btn-* on the class, remap them */
 .btn-primary {
-  --bs-btn-bg: var(--accent-purple);
-  --bs-btn-border-color: var(--accent-purple);
+  --bs-btn-bg: var(--page-accent);
+  --bs-btn-border-color: var(--page-accent);
   --bs-btn-color: var(--accent-foreground);
-  --bs-btn-hover-bg: color-mix(in oklch, var(--accent-purple) 85%, black);
-  --bs-btn-hover-border-color: color-mix(in oklch, var(--accent-purple) 85%, black);
+  --bs-btn-hover-bg: color-mix(in oklch, var(--page-accent) 85%, var(--background));
+  --bs-btn-hover-border-color: color-mix(in oklch, var(--page-accent) 85%, var(--background));
   --bs-btn-hover-color: var(--accent-foreground);
-  --bs-btn-active-bg: color-mix(in oklch, var(--accent-purple) 75%, black);
-  --bs-btn-active-border-color: color-mix(in oklch, var(--accent-purple) 75%, black);
-  --bs-btn-disabled-bg: var(--accent-purple);
-  --bs-btn-disabled-border-color: var(--accent-purple);
+  --bs-btn-active-bg: color-mix(in oklch, var(--page-accent) 75%, var(--background));
+  --bs-btn-active-border-color: color-mix(in oklch, var(--page-accent) 75%, var(--background));
+  --bs-btn-disabled-bg: var(--page-accent);
+  --bs-btn-disabled-border-color: var(--page-accent);
   box-shadow: var(--glow-ambient);
 }
 
@@ -94,7 +94,7 @@ body {
 
 /* progress bar in accent */
 .progress {
-  --bs-progress-bar-bg: var(--accent-purple);
+  --bs-progress-bar-bg: var(--page-accent);
 }
 
 /* translucent panels so ambient stays subtly visible behind cards/modals */
@@ -110,3 +110,20 @@ body {
 #theme-select {
   display: none !important;
 }
+
+/* Signal terminal: native tokens, no cloned palette. */
+body { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.navbar { border-bottom: 1px solid var(--page-accent); background: var(--card); }
+.navbar-brand { color: var(--foreground); font-weight: 900; letter-spacing: .075em; font-size: clamp(1rem, 3vw, 1.55rem); }
+.m0-tube-mark { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--page-accent); color: var(--page-accent); box-shadow: var(--glow-attention); transform: skew(-7deg); }
+main { padding-top: 1.25rem; }
+.form-control, .form-select, .ng-select .ng-select-container { background-color: var(--card); color: var(--foreground); border-color: var(--border); }
+.btn-outline-secondary { --bs-btn-color: var(--foreground); --bs-btn-border-color: var(--border); --bs-btn-hover-bg: var(--secondary); --bs-btn-hover-color: var(--foreground); }
+.bg-dark { background-color: var(--card) !important; }
+.text-primary { color: var(--page-accent) !important; }
+.text-success { color: var(--ok) !important; }
+.text-danger { color: var(--destructive) !important; }
+.text-info { color: var(--info) !important; }
+.table { --bs-table-bg: transparent; --bs-table-color: var(--foreground); --bs-table-border-color: var(--border); --bs-table-hover-bg: var(--muted); --bs-table-hover-color: var(--foreground); }
+.navbar-brand:hover, .navbar-brand:focus-visible { color: var(--page-accent); }
+@media (max-width: 576px) { .navbar-brand { letter-spacing: .025em; } .download-metrics { flex-wrap: wrap; } }

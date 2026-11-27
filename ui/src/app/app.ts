@@ -844,11 +844,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
 
   setTheme(theme: Theme) {
     this.activeTheme = theme;
-    if (theme.id === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      document.documentElement.setAttribute('data-bs-theme', 'dark');
-    } else {
-      document.documentElement.setAttribute('data-bs-theme', theme.id);
-    }
+    document.documentElement.setAttribute('data-bs-theme', 'dark');
   }
 
   formatChanged() {

@@ -1,8 +1,6 @@
 {
-  "name": "MeTube",
-  "short_name": "MeTube",
-  "theme_color": "#212529",
-  "background_color": "#fafafa",
+  "name": "MANDROCKTUBE",
+  "short_name": "MANDROCKTUBE",
   "display": "standalone",
   "scope": "./",
   "start_url": "./?utm_source=homescreen",
