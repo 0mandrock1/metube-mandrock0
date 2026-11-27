@@ -1,5 +1,6 @@
 """Isolated metadata probe; only a small, public projection crosses the API."""
 import json
+import math
 import sys
 from urllib.parse import urlsplit
 from url_guard import validate_url, install_socket_guard
@@ -10,19 +11,22 @@ HEIGHTS = (2160, 1440, 1080, 720, 480, 360, 240)
 
 def project(info):
     formats = info.get('formats') or [info]
+    video_known = any(f.get('vcodec') is not None or isinstance(f.get('height'), (int, float)) for f in formats)
+    audio_known = any(f.get('acodec') is not None for f in formats)
     heights = set()
     for f in formats:
         h = f.get('height')
-        if f.get('vcodec') not in (None, 'none') and isinstance(h, (int, float)):
+        if f.get('vcodec') != 'none' and isinstance(h, (int, float)) and math.isfinite(h):
             bucket = next((v for v in HEIGHTS if h >= v - 30), None)
             if bucket:
                 heights.add(bucket)
     return {
         'title': str(info.get('title') or info.get('id') or 'Медіа')[:300],
         'uploader': str(info.get('uploader') or info.get('channel') or '')[:150],
-        'duration': info.get('duration') if isinstance(info.get('duration'), (int, float)) else None,
+        'duration': info.get('duration') if isinstance(info.get('duration'), (int, float)) and math.isfinite(info['duration']) else None,
         'heights': sorted(heights, reverse=True),
-        'hasAudio': any(f.get('acodec') not in (None, 'none') for f in formats),
+        'hasAudio': any(f.get('acodec') not in (None, 'none') for f in formats) if audio_known else None,
+        'videoKnown': video_known,
     }
 
 
@@ -39,7 +43,7 @@ def run(url):
             return {'error': 'Введи публічне HTTP(S) посилання.'}
         if validate_url(url):
             return {'error': 'Ця адреса недоступна для перевірки.'}
-        install_socket_guard(False)
+        install_socket_guard(False, service_urls=('http://127.0.0.1:4416',))
         opts = {'quiet': True, 'no_warnings': True, 'noplaylist': True,
                 'socket_timeout': 10, 'retries': 0, 'extractor_retries': 0,
                 'skip_download': True, 'logger': QuietLogger(),

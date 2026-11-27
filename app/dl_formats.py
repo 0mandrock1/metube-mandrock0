@@ -73,7 +73,7 @@ def get_format(download_type: str, codec: str, format: str, quality: str) -> str
     if download_type == "audio":
         if format not in AUDIO_FORMATS:
             raise ValueError(f"Unknown audio format {format}")
-        if format == "raw":
+        if format == "raw" or (format == "m4a" and quality == "256"):
             return "bestaudio"
         return f"bestaudio[ext={format}]/bestaudio/best"
 
@@ -145,6 +145,9 @@ def get_opts(
             )
             postprocessors.append({"key": "FFmpegMetadata"})
             postprocessors.append({"key": "EmbedThumbnail"})
+
+    if download_type == "video" and format == "mp4":
+        opts["merge_output_format"] = "mp4"
 
     if download_type == "thumbnail":
         opts["skip_download"] = True

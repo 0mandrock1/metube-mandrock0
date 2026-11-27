@@ -28,7 +28,7 @@
         </div>
       </div>
       @if (probeResult) {
-        <div class="tube-probe-card" role="status"><span>СИГНАЛ ЗНАЙДЕНО</span><strong>{{probeResult.title}}</strong><small>{{probeResult.uploader}} @if (probeResult.duration !== null) { · {{probeResult.duration}} с }</small><small>{{probeResult.heights.length ? probeResult.heights.join('p / ') + 'p' : 'Без відеодоріжки'}}</small></div>
+        <div class="tube-probe-card" role="status"><span>СИГНАЛ ЗНАЙДЕНО</span><strong>{{probeResult.title}}</strong><small>{{probeResult.uploader}} @if (probeResult.duration !== null) { · {{probeResult.duration}} с }</small><small>{{probeResult.heights.length ? probeResult.heights.join('p / ') + 'p' : (probeResult.videoKnown ? 'Відеороздільність не визначена' : 'Формати не визначені')}}</small></div>
       }
       @if (probeError) {<div class="tube-probe-error" role="alert">{{probeError}}</div>}
       <div class="tube-preset-label"><span>02 / ПРЕСЕТ</span><button type="button" class="tube-custom" [class.active]="selectedPreset === 'custom'" (click)="selectedPreset = 'custom'">Вручну</button></div>

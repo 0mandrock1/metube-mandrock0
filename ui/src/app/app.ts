@@ -1,4 +1,4 @@
-import { DatePipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, KeyValuePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, viewChild, inject, OnDestroy, OnInit } from '@angular/core';
 import { Observable, OperatorFunction, Subject, Subscription, from, map, merge, debounceTime, distinctUntilChanged, filter, finalize, mergeMap, takeUntil, tap } from 'rxjs';
@@ -41,7 +41,6 @@ import { SelectAllCheckboxComponent, ItemCheckboxComponent, ToastContainerCompon
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
         FormsModule,
-        NgTemplateOutlet,
         KeyValuePipe,
         DatePipe,
         FontAwesomeModule,
@@ -70,17 +69,19 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
 
   addUrl!: string;
   probeBusy = false;
-  probeResult: {title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean} | null = null;
+  probeResult: {title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean | null; videoKnown: boolean} | null = null;
   probeError = '';
   private probeSequence = 0;
   selectedPreset = 'a256';
-  readonly quickPresets = [
-    {id: 'a256', label: 'AAC', meta: 'M4A · 256k (ціль)', icon: '♫'},
-    {id: 'raw', label: 'RAW', meta: 'Оригінал аудіо', icon: '≋'},
-    {id: 'v360', label: '360p', meta: 'MP4 · компактне', icon: '▶'},
-    {id: 'v720', label: '720p', meta: 'MP4 · HD', icon: '▶'},
-    {id: 'v1080', label: '1080p', meta: 'MP4 · Full HD', icon: '▶'},
-  ];
+  get quickPresets() {
+    const audio = [
+      {id: 'a256', label: 'AAC', meta: 'M4A · 256k', icon: '♫'},
+      {id: 'raw', label: 'RAW', meta: 'Оригінал аудіо', icon: '≋'},
+    ];
+    const heights = this.probeResult?.videoKnown ? this.probeResult.heights : [360, 720, 1080];
+    const video = heights.map(h => ({id: 'v' + h, label: h + 'p', meta: 'MP4 · пріоритет', icon: '▶'}));
+    return [...audio, ...video];
+  }
 
   onTubeUrlChange() {
     this.probeSequence++;
@@ -96,11 +97,16 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     this.probeBusy = true;
     this.probeError = '';
     this.probeResult = null;
-    this.http.post<{title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean; error?: string}>('probe', {url}).subscribe({
+    this.http.post<{title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean | null; videoKnown: boolean; error?: string}>('probe', {url}).subscribe({
       next: result => {
         if (seq !== this.probeSequence) return;
         if (result.error) this.probeError = result.error;
-        else this.probeResult = result;
+        else {
+          this.probeResult = result;
+          if (this.selectedPreset !== 'custom' && !this.presetAvailable(this.selectedPreset)) {
+            this.selectedPreset = this.quickPresets.find(p => this.presetAvailable(p.id))?.id ?? 'custom';
+          }
+        }
         this.probeBusy = false;
         this.cdr.markForCheck();
       },
@@ -115,7 +121,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
 
   presetAvailable(id: string): boolean {
     if (!this.probeResult) return true;
-    return id.startsWith('v') ? this.probeResult.heights.includes(Number(id.slice(1))) : this.probeResult.hasAudio;
+    return id.startsWith('v') ? !this.probeResult.videoKnown || this.probeResult.heights.includes(Number(id.slice(1))) : this.probeResult.hasAudio !== false;
   }
 
   quickDownload() {
@@ -326,7 +332,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     this.quality = this.cookieService.get('metube_quality') || 'best';
     this.autoStart = this.cookieService.get('metube_auto_start') !== 'false';
     this.splitByChapters = this.cookieService.get('metube_split_chapters') === 'true';
-    this.sponsorblock = this.cookieService.get('metube_sponsorblock') === 'true';
+    this.sponsorblock = !this.cookieService.check('metube_sponsorblock') || this.cookieService.get('metube_sponsorblock') === 'true';
     // Will be set from backend configuration, use empty string as placeholder
     this.chapterTemplate = this.cookieService.get('metube_chapter_template') || '';
     this.clipStart = this.cookieService.get('metube_clip_start') || '';
