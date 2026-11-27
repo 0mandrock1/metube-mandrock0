@@ -8,24 +8,43 @@
 <main role="main" class="container container-xl">
   <form #f="ngForm">
     <div class="add-url-box" data-m0-card>
-      <div class="tube-intake-head"><span class="tube-index">01 / INPUT</span><h1>Завантажити медіа</h1></div>
+      <div class="tube-hero">
+        <div class="tube-intake-head"><span class="tube-index">M0 / MEDIA RECOVERY UNIT</span><h1 data-m0-glitch="ghost-slice,misregister">Забери<br><em>сигнал.</em></h1><p>Відео та аудіо. Встав посилання, перевір джерело, обери пресет.</p></div>
+        <div class="tube-signal" aria-hidden="true"><svg viewBox="0 0 240 120" fill="none"><circle cx="120" cy="60" r="48"/><circle cx="120" cy="60" r="38" stroke-dasharray="2 6"/><path d="M4 60h38l9-10 10 22 9-42 11 61 12-31 10 10 12-30 10 40 10-20 10 3h91"/><path d="M120 0v14m0 92v14M0 15h28m184 90h28"/></svg><span>01 // SIGNAL IN</span></div>
+      </div>
       <div class="tube-intake">
         <label class="visually-hidden" for="tube-url">Посилання на відео або плейлист</label>
         <input id="tube-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
-          class="form-control form-control-lg" placeholder="https://…" [(ngModel)]="addUrl"
+          class="form-control form-control-lg" placeholder="https://…" [(ngModel)]="addUrl" (ngModelChange)="onTubeUrlChange()"
           [ngModelOptions]="{standalone: true}" [disabled]="addInProgress || downloads.loading"
-          (keydown.enter)="$event.preventDefault(); addDownload()">
+          (keydown.enter)="$event.preventDefault(); inspectTube()">
         <div class="tube-intake-actions">
           @if (addInProgress) {
             <button class="btn btn-primary" type="button" disabled><span class="spinner-border spinner-border-sm me-2" role="status"></span>{{ cancelRequested ? 'Скасування…' : 'Додавання…' }}</button>
             @if (!cancelRequested) {<button class="btn btn-outline-secondary" type="button" (click)="cancelAdding()">Скасувати</button>}
           } @else {
-            <button class="btn btn-primary tube-download" type="button" (click)="addDownload()" [disabled]="downloads.loading || !addUrl?.trim()"><fa-icon [icon]="faDownload" class="me-2" />Завантажити</button>
+            <button class="btn btn-outline-secondary tube-inspect" type="button" (click)="inspectTube()" [disabled]="probeBusy || downloads.loading || !addUrl?.trim()">{{probeBusy ? 'Аналіз…' : 'Аналізувати'}}</button>
           }
         </div>
       </div>
+      @if (probeResult) {
+        <div class="tube-probe-card" role="status"><span>СИГНАЛ ЗНАЙДЕНО</span><strong>{{probeResult.title}}</strong><small>{{probeResult.uploader}} @if (probeResult.duration !== null) { · {{probeResult.duration}} с }</small><small>{{probeResult.heights.length ? probeResult.heights.join('p / ') + 'p' : 'Без відеодоріжки'}}</small></div>
+      }
+      @if (probeError) {<div class="tube-probe-error" role="alert">{{probeError}}</div>}
+      <div class="tube-preset-label"><span>02 / ПРЕСЕТ</span><button type="button" class="tube-custom" [class.active]="selectedPreset === 'custom'" (click)="selectedPreset = 'custom'">Вручну</button></div>
+      <div class="tube-presets" role="group" aria-label="Пресети завантаження">
+        @for (preset of quickPresets; track preset.id) {
+          <button type="button" class="tube-preset" [class.selected]="selectedPreset === preset.id" [attr.aria-pressed]="selectedPreset === preset.id" [disabled]="addInProgress || !presetAvailable(preset.id)" (click)="selectedPreset = preset.id">
+            <span class="tube-preset-icon" aria-hidden="true">{{preset.icon}}</span><strong>{{preset.label}}</strong><small>{{preset.meta}}</small>
+          </button>
+        }
+      </div>
+      <div class="tube-run">
+        <label class="tube-sponsor"><input type="checkbox" [ngModelOptions]="{standalone: true}" [(ngModel)]="sponsorblock" (change)="sponsorblockChanged()" [disabled]="addInProgress"> Вирізати рекламу (YouTube)</label>
+        <button class="btn btn-primary tube-download" type="button" (click)="quickDownload()" [disabled]="downloads.loading || addInProgress || !addUrl?.trim() || (selectedPreset !== 'custom' && !presetAvailable(selectedPreset))"><fa-icon [icon]="faDownload" class="me-2" />Завантажити</button>
+      </div>
       <!-- Options Row -->
-      <div class="row mb-3 g-2 tube-options">
+      <div class="row mb-3 g-2 tube-options" [hidden]="selectedPreset !== 'custom'">
         @if (downloadType === 'video') {
           <div class="col-md-3">
             <div class="input-group">

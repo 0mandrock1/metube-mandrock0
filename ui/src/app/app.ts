@@ -69,6 +69,67 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
 
   addUrl!: string;
+  probeBusy = false;
+  probeResult: {title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean} | null = null;
+  probeError = '';
+  private probeSequence = 0;
+  selectedPreset = 'a256';
+  readonly quickPresets = [
+    {id: 'a256', label: 'AAC', meta: 'M4A · 256k (ціль)', icon: '♫'},
+    {id: 'raw', label: 'RAW', meta: 'Оригінал аудіо', icon: '≋'},
+    {id: 'v360', label: '360p', meta: 'MP4 · компактне', icon: '▶'},
+    {id: 'v720', label: '720p', meta: 'MP4 · HD', icon: '▶'},
+    {id: 'v1080', label: '1080p', meta: 'MP4 · Full HD', icon: '▶'},
+  ];
+
+  onTubeUrlChange() {
+    this.probeSequence++;
+    this.probeBusy = false;
+    this.probeError = '';
+    this.probeResult = null;
+  }
+
+  inspectTube() {
+    const url = this.addUrl?.trim();
+    if (!url || this.probeBusy) return;
+    const seq = ++this.probeSequence;
+    this.probeBusy = true;
+    this.probeError = '';
+    this.probeResult = null;
+    this.http.post<{title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean; error?: string}>('probe', {url}).subscribe({
+      next: result => {
+        if (seq !== this.probeSequence) return;
+        if (result.error) this.probeError = result.error;
+        else this.probeResult = result;
+        this.probeBusy = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        if (seq !== this.probeSequence) return;
+        this.probeError = err.error?.error || 'Джерело не відповіло.';
+        this.probeBusy = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  presetAvailable(id: string): boolean {
+    if (!this.probeResult) return true;
+    return id.startsWith('v') ? this.probeResult.heights.includes(Number(id.slice(1))) : this.probeResult.hasAudio;
+  }
+
+  quickDownload() {
+    if (this.addInProgress || this.downloads.loading || !this.addUrl?.trim()) return;
+    const id = this.selectedPreset;
+    if (id === 'custom') { this.addDownload(); return; }
+    if (!this.presetAvailable(id)) return;
+    const video = id.startsWith('v');
+    this.addDownload({downloadType: video ? 'video' : 'audio', codec: 'auto',
+      format: video ? 'mp4' : id === 'raw' ? 'raw' : 'm4a',
+      quality: video ? id.slice(1) : id === 'raw' ? 'best' : '256',
+      splitByChapters: false});
+  }
+
   downloadTypes: Option[] = DOWNLOAD_TYPES;
   videoCodecs: Option[] = VIDEO_CODECS;
   videoFormats: Option[] = VIDEO_FORMATS;
@@ -1159,6 +1220,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
           this.toasts.info(status.msg);
         }
         this.addUrl = '';
+        this.onTubeUrlChange();
       }
       this.resetAddState();
     });

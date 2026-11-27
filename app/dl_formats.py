@@ -1,6 +1,6 @@
 import copy
 
-AUDIO_FORMATS = ("m4a", "mp3", "opus", "wav", "flac")
+AUDIO_FORMATS = ("m4a", "mp3", "opus", "wav", "flac", "raw")
 CAPTION_MODES = ("auto_only", "manual_only", "prefer_manual", "prefer_auto")
 
 
@@ -73,6 +73,8 @@ def get_format(download_type: str, codec: str, format: str, quality: str) -> str
     if download_type == "audio":
         if format not in AUDIO_FORMATS:
             raise ValueError(f"Unknown audio format {format}")
+        if format == "raw":
+            return "bestaudio"
         return f"bestaudio[ext={format}]/bestaudio/best"
 
     if download_type == "video":
@@ -88,6 +90,8 @@ def get_format(download_type: str, codec: str, format: str, quality: str) -> str
 
         if codec_filter:
             return f"bestvideo{codec_filter}{vcombo}+bestaudio{afmt}/bestvideo{vcombo}+bestaudio{afmt}/best{vcombo}"
+        if format == "mp4":
+            return f"bv*{vcombo}+ba{afmt}/bv*{vres}+ba/b{vres}"
         return f"bestvideo{vcombo}+bestaudio{afmt}/best{vcombo}"
 
     raise ValueError(f"Unknown download_type {download_type}")
@@ -121,7 +125,7 @@ def get_opts(
 
     postprocessors = []
 
-    if download_type == "audio":
+    if download_type == "audio" and format != "raw":
         postprocessors.append(
             {
                 "key": "FFmpegExtractAudio",

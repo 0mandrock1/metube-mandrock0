@@ -899,12 +899,12 @@ class Download:
                     ytdl_params['postprocessors'] = []
                 ytdl_params['postprocessors'].append({
                     'key': 'SponsorBlock',
-                    'categories': ['sponsor'],
+                    'categories': ['sponsor', 'selfpromo'],
                     'when': 'after_filter',
                 })
                 ytdl_params['postprocessors'].append({
                     'key': 'ModifyChapters',
-                    'remove_sponsor_segments': ['sponsor'],
+                    'remove_sponsor_segments': ['sponsor', 'selfpromo'],
                     'force_keyframes': False,
                 })
 

@@ -373,7 +373,7 @@ SUBTITLE_LANGUAGE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,34}$')
 VALID_DOWNLOAD_TYPES = {'video', 'audio', 'captions', 'thumbnail'}
 VALID_VIDEO_CODECS = {'auto', 'h264', 'h265', 'av1', 'vp9'}
 VALID_VIDEO_FORMATS = {'any', 'mp4', 'ios'}
-VALID_AUDIO_FORMATS = {'m4a', 'mp3', 'opus', 'wav', 'flac'}
+VALID_AUDIO_FORMATS = {'m4a', 'mp3', 'opus', 'wav', 'flac', 'raw'}
 VALID_THUMBNAIL_FORMATS = {'jpg'}
 def _parse_ytdl_options_overrides(value, *, enabled: bool) -> dict:
     if value is None or value == '':
@@ -811,7 +811,7 @@ def parse_download_options(post: dict) -> dict:
         if format == 'mp3':
             allowed_audio_qualities |= {'320', '192', '128'}
         elif format == 'm4a':
-            allowed_audio_qualities |= {'192', '128'}
+            allowed_audio_qualities |= {'256', '192', '128'}
         if quality not in allowed_audio_qualities:
             raise web.HTTPBadRequest(reason=f'quality must be one of {sorted(allowed_audio_qualities)} for format {format}')
         codec = 'auto'
@@ -884,6 +884,39 @@ def parse_download_options(post: dict) -> dict:
         'clip_start': clip_start,
         'clip_end': clip_end,
     }
+
+
+_tube_probe_slots = asyncio.Semaphore(2)
+
+
+@routes.post(config.URL_PREFIX + 'probe')
+async def tube_probe(request):
+    post = await _read_json_request(request)
+    url = post.get('url')
+    if not isinstance(url, str) or not url.strip() or len(url) > 4096:
+        raise web.HTTPBadRequest(reason='Invalid URL')
+    if _tube_probe_slots.locked():
+        return web.json_response({'error': 'Перевірка зайнята. Спробуй ще раз.'}, status=429)
+    async with _tube_probe_slots:
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, str(Path(__file__).with_name('tube_probe.py')), url.strip(),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=35)
+            data = json.loads(out)
+            if proc.returncode or not isinstance(data, dict):
+                raise ValueError('probe failed')
+        except (TimeoutError, asyncio.CancelledError):
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            if asyncio.current_task().cancelling():
+                raise
+            data = {'error': 'Перевірка джерела перевищила ліміт часу.'}
+        except (ValueError, OSError):
+            data = {'error': 'Не вдалося перевірити джерело.'}
+        log.info('Tube probe result=%s', 'error' if 'error' in data else 'ok')
+        return web.json_response(data)
 
 
 @routes.post(config.URL_PREFIX + 'add')

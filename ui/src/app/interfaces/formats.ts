@@ -47,6 +47,7 @@ export const AUDIO_FORMATS: AudioFormatOption[] = [
     id: "m4a",
     text: "M4A",
     qualities: [
+      { id: "256", text: "256 kbps" },
       { id: "best", text: "Best" },
       { id: "192", text: "192 kbps" },
       { id: "128", text: "128 kbps" },
@@ -62,6 +63,7 @@ export const AUDIO_FORMATS: AudioFormatOption[] = [
       { id: "128", text: "128 kbps" },
     ],
   },
+  { id: "raw", text: "Raw", qualities: [{ id: "best", text: "Original" }] },
   { id: "opus", text: "OPUS", qualities: [{ id: "best", text: "Best" }] },
   { id: "wav", text: "WAV", qualities: [{ id: "best", text: "Best" }] },
   { id: "flac", text: "FLAC", qualities: [{ id: "best", text: "Best" }] },
