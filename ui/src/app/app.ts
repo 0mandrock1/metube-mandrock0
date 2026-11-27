@@ -145,6 +145,8 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   // the user is looking at rather than the map's insertion order.
   cachedSortedDoneIds: string[] = [];
   lastCopiedErrorId: string | null = null;
+  batchCopied = false;
+  private batchCopyTimer?: ReturnType<typeof setTimeout>;
   private previousDownloadType = 'video';
   private addRequestSub?: Subscription;
   private liveCountdownTimer?: ReturnType<typeof setInterval>;
@@ -358,6 +360,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    clearTimeout(this.batchCopyTimer);
     this.addRequestSub?.unsubscribe();
     if (this.liveCountdownTimer) {
       clearInterval(this.liveCountdownTimer);
@@ -1540,8 +1543,11 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   }
 
   // Copy URLs to clipboard based on filter: 'pending', 'completed', 'failed', or 'all'
-  copyBatchUrls(filter: BatchUrlFilter): void {
-    this.batchUrls.copy(filter);
+  async copyBatchUrls(filter: BatchUrlFilter): Promise<void> {
+    clearTimeout(this.batchCopyTimer);
+    this.batchCopied = await this.batchUrls.copy(filter);
+    this.cdr.markForCheck();
+    if (this.batchCopied) this.batchCopyTimer = setTimeout(() => { this.batchCopied = false; this.cdr.markForCheck(); }, 1700);
   }
 
   fetchVersionInfo(): void {

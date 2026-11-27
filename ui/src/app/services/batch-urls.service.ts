@@ -48,15 +48,18 @@ export class BatchUrlsService {
     window.URL.revokeObjectURL(downloadUrl);
   }
 
-  copy(filter: BatchUrlFilter): void {
+  async copy(filter: BatchUrlFilter): Promise<boolean> {
     const urls = this.collect(filter);
     if (!urls.length) {
-      this.toasts.info('No URLs found for the selected filter.');
-      return;
+      this.toasts.info('Немає посилань для копіювання.');
+      return false;
     }
-    navigator.clipboard
-      .writeText(urls.join('\n'))
-      .then(() => this.toasts.success('URLs copied to clipboard.'))
-      .catch(() => this.toasts.error('Failed to copy URLs.'));
+    try {
+      await navigator.clipboard.writeText(urls.join('\n'));
+      return true;
+    } catch {
+      this.toasts.error('Не вдалося скопіювати посилання.');
+      return false;
+    }
   }
 }
