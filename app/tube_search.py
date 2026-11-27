@@ -10,7 +10,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote_plus
 
-from url_guard import install_socket_guard
+from url_guard import install_socket_guard, configured_proxy
 import yt_dlp
 
 MAX_QUERY = 200
@@ -37,6 +37,8 @@ def _ydl(extra=None):
     opts = {'quiet': True, 'no_warnings': True, 'skip_download': True,
             'socket_timeout': 10, 'retries': 0, 'extractor_retries': 0,
             'logger': QuietLogger()}
+    if configured_proxy():
+        opts['proxy'] = configured_proxy()
     opts.update(extra or {})
     return yt_dlp.YoutubeDL(opts)
 
@@ -215,7 +217,7 @@ def run(query):
     query = ' '.join(str(query or '').split())[:MAX_QUERY]
     if len(query) < 2:
         return {'error': 'Запит закороткий.'}
-    install_socket_guard(False, service_urls=('http://127.0.0.1:4416',))
+    install_socket_guard(False, proxy_urls=(configured_proxy(),), service_urls=('http://127.0.0.1:4416',))
     with ThreadPoolExecutor(max_workers=2) as pool:
         yt = pool.submit(_safe, search_youtube, query)
         mu = pool.submit(_safe, search_music, query)

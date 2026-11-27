@@ -6,7 +6,7 @@ import tempfile
 import math
 import sys
 from urllib.parse import urlsplit
-from url_guard import validate_url, install_socket_guard
+from url_guard import validate_url, install_socket_guard, configured_proxy
 import yt_dlp
 
 HEIGHTS = (2160, 1440, 1080, 720, 480, 360, 240)
@@ -75,7 +75,8 @@ def run(url, cookiefile=None):
             return {'error': 'Введи публічне HTTP(S) посилання.'}
         if validate_url(url):
             return {'error': 'Ця адреса недоступна для перевірки.'}
-        install_socket_guard(False, service_urls=('http://127.0.0.1:4416',))
+        proxy = configured_proxy()
+        install_socket_guard(False, proxy_urls=(proxy,), service_urls=('http://127.0.0.1:4416',))
         # noplaylist only matters for URLs naming both a video and a list (watch?v=…&list=…);
         # the UI offers the whole list separately. Flat listing keeps playlists/channels fast.
         opts = {'quiet': True, 'no_warnings': True, 'noplaylist': True,
@@ -83,6 +84,8 @@ def run(url, cookiefile=None):
                 'socket_timeout': 10, 'retries': 0, 'extractor_retries': 0,
                 'skip_download': True, 'logger': QuietLogger(),
                 }
+        if proxy:
+            opts['proxy'] = proxy
         tmp = None
         if cookiefile and os.path.isfile(cookiefile):
             # yt-dlp rewrites its cookiefile on exit; never touch the uploaded original.

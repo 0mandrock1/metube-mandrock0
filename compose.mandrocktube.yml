@@ -21,3 +21,11 @@ services:
       PORT: '8081'
       DEFAULT_THEME: dark
       ENABLE_ACCESSLOG: 'true'
+      # YouTube blocks the VPS address ("confirm you're not a bot"); go out through
+      # Cloudflare WARP (container alyonapsy-warp, attached to the external network).
+      YTDL_OPTIONS: '{"proxy":"socks5://alyonapsy-warp:1080"}'
+    networks: [default, mandrock-warp]
+
+networks:
+  mandrock-warp:
+    external: true

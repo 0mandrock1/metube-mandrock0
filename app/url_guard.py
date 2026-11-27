@@ -316,3 +316,14 @@ def validate_url(url: str, allow_private: bool = False) -> str | None:
             return f'Refusing to fetch internal address "{addr}" for host "{hostname}"'
 
     return None
+
+
+def configured_proxy():
+    """The operator's yt-dlp proxy (YTDL_OPTIONS["proxy"]) for helper subprocesses."""
+    import json
+    import os
+    try:
+        proxy = json.loads(os.environ.get('YTDL_OPTIONS') or '{}').get('proxy')
+    except (ValueError, AttributeError):
+        return None
+    return proxy if isinstance(proxy, str) and proxy else None

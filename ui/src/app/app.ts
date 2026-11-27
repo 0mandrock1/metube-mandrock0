@@ -10,6 +10,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { faTrashAlt, faCheckCircle, faTimesCircle, faRedoAlt, faSun, faMoon, faCheck, faCircleHalfStroke, faDownload, faExternalLinkAlt, faFileImport, faFileExport, faCopy, faClock, faTachometerAlt, faSortAmountDown, faSortAmountUp, faChevronRight, faChevronDown, faUpload, faPause, faPlay, faShareNodes } from '@fortawesome/free-solid-svg-icons';
 import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { CookieService } from 'ngx-cookie-service';
+import { SwUpdate } from '@angular/service-worker';
 import { AddDownloadPayload, DownloadsService } from './services/downloads.service';
 import { MeTubeSocket } from './services/metube-socket.service';
 import { SubscriptionsService } from './services/subscriptions.service';
@@ -67,6 +68,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   private http = inject(HttpClient);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
+  private swUpdate = inject(SwUpdate);
 
   addUrl!: string;
   probeBusy = false;
@@ -458,6 +460,12 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     { id: 'auto_only', text: 'Auto Only' },
   ];
   constructor() {
+    // A cached service worker otherwise keeps serving the previous UI after a deploy.
+    if (this.swUpdate.isEnabled) {
+      this.swUpdate.versionUpdates.pipe(filter(e => e.type === 'VERSION_READY'), takeUntilDestroyed())
+        .subscribe(() => this.swUpdate.activateUpdate().then(() => document.location.reload()));
+      this.swUpdate.checkForUpdate().catch(() => undefined);
+    }
     this.downloadType = this.cookieService.get('metube_download_type') || 'video';
     this.codec = this.cookieService.get('metube_codec') || 'auto';
     this.format = this.cookieService.get('metube_format') || 'any';
