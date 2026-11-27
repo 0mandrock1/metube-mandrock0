@@ -34,6 +34,7 @@ import {
   State,
 } from './interfaces';
 import { EtaPipe, SpeedPipe, FileSizePipe } from './pipes';
+import { TubeProbe, TubeResult, TubeSearch, formatDuration, interleave, isListKind } from './tube-search';
 import { SelectAllCheckboxComponent, ItemCheckboxComponent, ToastContainerComponent } from './components/';
 
 @Component({
@@ -69,7 +70,17 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
 
   addUrl!: string;
   probeBusy = false;
-  probeResult: {title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean | null; videoKnown: boolean} | null = null;
+  probeResult: TubeProbe | null = null;
+  searchBusy = false;
+  searchError = '';
+  searchResult: TubeSearch | null = null;
+  searchSource: 'all' | 'youtube' | 'music' = 'all';
+  searchKind: 'all' | 'single' | 'list' = 'all';
+  queuedResults = new Set<string>();
+  /** For watch?v=…&list=… links: take only the video, or the whole list. */
+  listChoice: 'single' | 'all' = 'single';
+  private searchSequence = 0;
+  readonly kindLabels: Record<string, string> = {video: 'Відео', track: 'Трек', album: 'Альбом', playlist: 'Плейлист'};
   probeError = '';
   private probeSequence = 0;
   selectedPreset = 'a256';
@@ -88,16 +99,131 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     this.probeBusy = false;
     this.probeError = '';
     this.probeResult = null;
+    this.listChoice = 'single';
   }
 
-  inspectTube() {
-    const url = this.addUrl?.trim();
+  /** Anything that looks like a link is analysed; any other text is a search query. */
+  get inputIsUrl(): boolean {
+    const v = (this.addUrl || '').trim();
+    return /^(https?:\/\/|www\.)\S+$/i.test(v) || /^[\w-]+(\.[\w-]+)+\/\S*$/.test(v);
+  }
+
+  submitMain() {
+    if (!this.addUrl?.trim() || this.addInProgress) return;
+    if (this.inputIsUrl) this.inspectTube();
+    else this.searchTube();
+  }
+
+  searchTube() {
+    const q = this.addUrl?.trim();
+    if (!q || this.searchBusy) return;
+    const seq = ++this.searchSequence;
+    this.searchBusy = true;
+    this.searchError = '';
+    this.http.post<TubeSearch & {error?: string}>('search', {q}).subscribe({
+      next: result => {
+        if (seq !== this.searchSequence) return;
+        if (result.error) this.searchError = result.error;
+        else {
+          this.searchResult = result;
+          this.searchSource = 'all';
+          this.searchKind = 'all';
+          setTimeout(() => document.getElementById('tube-results')?.scrollIntoView({
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}));
+        }
+        this.searchBusy = false;
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        if (seq !== this.searchSequence) return;
+        this.searchError = err.error?.error || 'Пошук не відповів.';
+        this.searchBusy = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  get visibleResults(): TubeResult[] {
+    const r = this.searchResult;
+    if (!r) return [];
+    const src = this.searchSource === 'youtube' ? r.youtube : this.searchSource === 'music' ? r.music : interleave(r.music, r.youtube);
+    return src.filter(i => this.searchKind === 'all' || (this.searchKind === 'list') === isListKind(i.kind));
+  }
+
+  get currentPresetLabel(): string {
+    if (this.selectedPreset === 'custom') return 'Вручну';
+    const p = this.quickPresets.find(x => x.id === this.selectedPreset);
+    return p ? `${p.label} · ${p.meta}` : this.selectedPreset;
+  }
+
+  resultMeta(item: TubeResult): string {
+    const parts = [item.author, item.year, item.duration != null ? formatDuration(item.duration) : '', item.count ? item.count + ' треків' : ''];
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  isListKind = isListKind;
+  formatDuration = formatDuration;
+
+  /** Load a result into the main line and analyse it, so presets match the real source. */
+  pickResult(item: TubeResult) {
+    this.searchSequence++;
+    this.searchBusy = false;
+    this.addUrl = item.url;
+    this.onTubeUrlChange();
+    this.inspectTube();
+    document.getElementById('tube-presets')?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+  }
+
+  /** Queue a result straight away with the currently selected preset. */
+  downloadResult(item: TubeResult) {
+    if (this.addInProgress || this.downloads.loading) return;
+    const preset = this.selectedPreset === 'custom' ? null : this.selectedPreset;
+    const opts = preset ? this.presetOverrides(preset) : {};
+    this.addDownload({...opts, url: item.url}, () => {
+      this.queuedResults = new Set(this.queuedResults).add(item.url);
+    });
+  }
+
+  /** watch?v=…&list=… : both a single video and a list. */
+  get urlList(): {video: string; list: string} | null {
+    try {
+      const u = new URL((this.addUrl || '').trim());
+      const v = u.searchParams.get('v');
+      const list = u.searchParams.get('list');
+      return v && list ? {video: v, list} : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private effectiveUrl(): string {
+    const url = (this.addUrl || '').trim();
+    const both = this.urlList;
+    if (!both) return url;
+    const u = new URL(url);
+    if (this.listChoice === 'all') return `${u.origin}/playlist?list=${encodeURIComponent(both.list)}`;
+    u.searchParams.delete('list');
+    u.searchParams.delete('index');
+    u.searchParams.delete('start_radio');
+    return u.toString();
+  }
+
+  chooseList(choice: 'single' | 'all') {
+    if (this.listChoice === choice || !this.urlList) return;
+    this.listChoice = choice;
+    this.probeSequence++;
+    this.probeBusy = false;
+    this.inspectTube(this.effectiveUrl());
+  }
+
+  inspectTube(target?: string) {
+    const url = target ?? this.addUrl?.trim();
     if (!url || this.probeBusy) return;
     const seq = ++this.probeSequence;
     this.probeBusy = true;
     this.probeError = '';
     this.probeResult = null;
-    this.http.post<{title: string; uploader: string; duration: number | null; heights: number[]; hasAudio: boolean | null; videoKnown: boolean; error?: string}>('probe', {url}).subscribe({
+    this.http.post<TubeProbe & {error?: string}>('probe', {url}).subscribe({
       next: result => {
         if (seq !== this.probeSequence) return;
         if (result.error) this.probeError = result.error;
@@ -126,14 +252,20 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
 
   quickDownload() {
     if (this.addInProgress || this.downloads.loading || !this.addUrl?.trim()) return;
+    if (this.inputIsUrl === false) { this.searchTube(); return; }
     const id = this.selectedPreset;
-    if (id === 'custom') { this.addDownload(); return; }
+    const url = this.effectiveUrl();
+    if (id === 'custom') { this.addDownload({url}); return; }
     if (!this.presetAvailable(id)) return;
+    this.addDownload({...this.presetOverrides(id), url});
+  }
+
+  private presetOverrides(id: string): Partial<AddDownloadPayload> {
     const video = id.startsWith('v');
-    this.addDownload({downloadType: video ? 'video' : 'audio', codec: 'auto',
+    return {downloadType: video ? 'video' : 'audio', codec: 'auto',
       format: video ? 'mp4' : id === 'raw' ? 'raw' : 'm4a',
       quality: video ? id.slice(1) : id === 'raw' ? 'best' : '256',
-      splitByChapters: false});
+      splitByChapters: false};
   }
 
   downloadTypes: Option[] = DOWNLOAD_TYPES;
@@ -1202,7 +1334,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     };
   }
 
-  addDownload(overrides: Partial<AddDownloadPayload> = {}) {
+  addDownload(overrides: Partial<AddDownloadPayload> = {}, onQueued?: () => void) {
     const payload = this.buildAddPayload(overrides);
 
     // Validate chapter template if chapter splitting is enabled
@@ -1225,8 +1357,12 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
         if (status.msg) {
           this.toasts.info(status.msg);
         }
-        this.addUrl = '';
-        this.onTubeUrlChange();
+        if (onQueued) {
+          onQueued();
+        } else {
+          this.addUrl = '';
+          this.onTubeUrlChange();
+        }
       }
       this.resetAddState();
     });

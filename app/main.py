@@ -900,6 +900,7 @@ async def tube_probe(request):
     async with _tube_probe_slots:
         proc = await asyncio.create_subprocess_exec(
             sys.executable, str(Path(__file__).with_name('tube_probe.py')), url.strip(),
+            *([COOKIES_PATH] if os.path.exists(COOKIES_PATH) else []),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         try:
             out, _ = await asyncio.wait_for(proc.communicate(), timeout=35)
@@ -916,6 +917,39 @@ async def tube_probe(request):
         except (ValueError, OSError):
             data = {'error': 'Не вдалося перевірити джерело.'}
         log.info('Tube probe result=%s', 'error' if 'error' in data else 'ok')
+        return web.json_response(data)
+
+
+_tube_search_slots = asyncio.Semaphore(2)
+
+
+@routes.post(config.URL_PREFIX + 'search')
+async def tube_search(request):
+    post = await _read_json_request(request)
+    query = post.get('q')
+    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+        raise web.HTTPBadRequest(reason='Invalid query')
+    if _tube_search_slots.locked():
+        return web.json_response({'error': 'Пошук зайнятий. Спробуй ще раз.'}, status=429)
+    async with _tube_search_slots:
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, str(Path(__file__).with_name('tube_search.py')), query.strip(),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+            data = json.loads(out)
+            if proc.returncode or not isinstance(data, dict):
+                raise ValueError('search failed')
+        except (TimeoutError, asyncio.CancelledError):
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            if asyncio.current_task().cancelling():
+                raise
+            data = {'error': 'Пошук перевищив ліміт часу.'}
+        except (ValueError, OSError):
+            data = {'error': 'Пошук не вдався.'}
+        log.info('Tube search result=%s', 'error' if 'error' in data else 'ok')
         return web.json_response(data)
 
 

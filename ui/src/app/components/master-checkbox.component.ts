@@ -5,10 +5,9 @@ import { FormsModule } from "@angular/forms";
 @Component({
     selector: 'app-select-all-checkbox',
     template: `
-  <div class="form-check">
-    <input type="checkbox" class="form-check-input" id="{{id()}}-select-all" #masterCheckbox [(ngModel)]="selected" (change)="clicked()" [attr.aria-label]="'Select all ' + id() + ' items'">
-    <label class="form-check-label visually-hidden" for="{{id()}}-select-all">Select all</label>
-  </div>
+  <label class="form-check tube-check">
+    <input type="checkbox" class="form-check-input" id="{{id()}}-select-all" #masterCheckbox [(ngModel)]="selected" (change)="clicked()" [attr.aria-label]="'Вибрати все'">
+  </label>
 `,
     // Shared Checkable objects are mutated in place; Eager preserves pre-v22 behavior.
     // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection

@@ -1,5 +1,8 @@
 """Isolated metadata probe; only a small, public projection crosses the API."""
 import json
+import os
+import shutil
+import tempfile
 import math
 import sys
 from urllib.parse import urlsplit
@@ -30,13 +33,42 @@ def project(info):
     }
 
 
+PLAYLIST_PREVIEW = 200
+
+
+def project_playlist(info):
+    entries = []
+    for e in (info.get('entries') or [])[:PLAYLIST_PREVIEW]:
+        if not isinstance(e, dict):
+            continue
+        d = e.get('duration')
+        entries.append({
+            'title': str(e.get('title') or e.get('id') or '—')[:200],
+            'duration': d if isinstance(d, (int, float)) and math.isfinite(d) else None,
+        })
+    count = info.get('playlist_count')
+    if not isinstance(count, int) or count < len(entries):
+        count = len(entries)
+    return {
+        'kind': 'playlist',
+        'title': str(info.get('title') or info.get('id') or 'Плейлист')[:300],
+        'uploader': str(info.get('uploader') or info.get('channel') or '')[:150],
+        'duration': None,
+        'count': count,
+        'entries': entries,
+        'heights': [],
+        'hasAudio': None,
+        'videoKnown': False,
+    }
+
+
 class QuietLogger:
     def debug(self, msg): pass
     def warning(self, msg): pass
     def error(self, msg): pass
 
 
-def run(url):
+def run(url, cookiefile=None):
     try:
         p = urlsplit(url)
         if p.scheme not in ('http', 'https') or not p.hostname or p.username or p.password:
@@ -44,15 +76,31 @@ def run(url):
         if validate_url(url):
             return {'error': 'Ця адреса недоступна для перевірки.'}
         install_socket_guard(False, service_urls=('http://127.0.0.1:4416',))
+        # noplaylist only matters for URLs naming both a video and a list (watch?v=…&list=…);
+        # the UI offers the whole list separately. Flat listing keeps playlists/channels fast.
         opts = {'quiet': True, 'no_warnings': True, 'noplaylist': True,
+                'extract_flat': 'in_playlist', 'playlistend': PLAYLIST_PREVIEW,
                 'socket_timeout': 10, 'retries': 0, 'extractor_retries': 0,
                 'skip_download': True, 'logger': QuietLogger(),
                 }
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-        if not info or info.get('_type') in ('playlist', 'multi_video'):
-            return {'error': 'Для плейлиста використай звичайне завантаження.'}
-        return project(info)
+        tmp = None
+        if cookiefile and os.path.isfile(cookiefile):
+            # yt-dlp rewrites its cookiefile on exit; never touch the uploaded original.
+            fd, tmp = tempfile.mkstemp(suffix='.txt')
+            os.close(fd)
+            shutil.copyfile(cookiefile, tmp)
+            opts['cookiefile'] = tmp
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        finally:
+            if tmp:
+                os.unlink(tmp)
+        if info and info.get('_type') in ('playlist', 'multi_video'):
+            return project_playlist(info)
+        if not info:
+            return {'error': 'Не вдалося визначити доступні формати.'}
+        return {'kind': 'single', **project(info)}
     except Exception as exc:
         msg = str(exc).lower()
         if 'sign in' in msg or 'login' in msg or 'not a bot' in msg:
@@ -61,4 +109,4 @@ def run(url):
 
 
 if __name__ == '__main__':
-    print(json.dumps(run(sys.argv[1]), ensure_ascii=False, allow_nan=False))
+    print(json.dumps(run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None), ensure_ascii=False, allow_nan=False))

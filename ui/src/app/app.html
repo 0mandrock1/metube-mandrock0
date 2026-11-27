@@ -9,30 +9,69 @@
   <form #f="ngForm">
     <div class="add-url-box" data-m0-card>
       <div class="tube-hero">
-        <div class="tube-intake-head"><span class="tube-index">M0 / MEDIA RECOVERY UNIT</span><h1 data-m0-glitch="ghost-slice,misregister">Забери<br><em>сигнал.</em></h1><p>Відео та аудіо. Встав посилання, перевір джерело, обери пресет.</p></div>
+        <div class="tube-intake-head"><span class="tube-index">M0 / MEDIA RECOVERY UNIT</span><h1 data-m0-glitch="ghost-slice,misregister">Забери<br><em>сигнал.</em></h1><p>Відео, музика, плейлисти. Встав посилання або просто напиши, що шукаєш.</p></div>
         <div class="tube-signal" aria-hidden="true"><svg viewBox="0 0 240 120" fill="none"><circle cx="120" cy="60" r="48"/><circle cx="120" cy="60" r="38" stroke-dasharray="2 6"/><path d="M4 60h38l9-10 10 22 9-42 11 61 12-31 10 10 12-30 10 40 10-20 10 3h91"/><path d="M120 0v14m0 92v14M0 15h28m184 90h28"/></svg><span>01 // SIGNAL IN</span></div>
       </div>
       <div class="tube-intake">
-        <label class="visually-hidden" for="tube-url">Посилання на відео або плейлист</label>
-        <input id="tube-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
-          class="form-control form-control-lg" placeholder="https://…" [(ngModel)]="addUrl" (ngModelChange)="onTubeUrlChange()"
-          [ngModelOptions]="{standalone: true}" [disabled]="addInProgress || downloads.loading"
-          (keydown.enter)="$event.preventDefault(); inspectTube()">
+        <label class="visually-hidden" for="tube-url">Посилання або пошуковий запит</label>
+        <div class="tube-field" [class.is-url]="inputIsUrl">
+          <span class="tube-field-mode" aria-hidden="true">{{ addUrl?.trim() ? (inputIsUrl ? 'URL' : 'ПОШУК') : '⌕' }}</span>
+          <input id="tube-url" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+            class="form-control form-control-lg" placeholder="Посилання або що завгодно: артист, трек, альбом…" [(ngModel)]="addUrl" (ngModelChange)="onTubeUrlChange()"
+            [ngModelOptions]="{standalone: true}" [disabled]="addInProgress || downloads.loading"
+            aria-describedby="tube-url-hint"
+            (keydown.enter)="$event.preventDefault(); submitMain()">
+        </div>
         <div class="tube-intake-actions">
           @if (addInProgress) {
             <button class="btn btn-primary" type="button" disabled><span class="spinner-border spinner-border-sm me-2" role="status"></span>{{ cancelRequested ? 'Скасування…' : 'Додавання…' }}</button>
             @if (!cancelRequested) {<button class="btn btn-outline-secondary" type="button" (click)="cancelAdding()">Скасувати</button>}
           } @else {
-            <button class="btn btn-outline-secondary tube-inspect" type="button" (click)="inspectTube()" [disabled]="probeBusy || downloads.loading || !addUrl?.trim()">{{probeBusy ? 'Аналіз…' : 'Аналізувати'}}</button>
+            <button class="btn btn-outline-secondary tube-inspect" type="button" (click)="submitMain()" [disabled]="probeBusy || searchBusy || downloads.loading || !addUrl?.trim()">
+              @if (probeBusy || searchBusy) {<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>}
+              {{ inputIsUrl || !addUrl?.trim() ? (probeBusy ? 'Аналіз…' : 'Аналізувати') : (searchBusy ? 'Шукаю…' : 'Шукати') }}
+            </button>
           }
         </div>
+        <small id="tube-url-hint" class="tube-hint">Посилання — аналіз форматів. Будь-який інший текст — пошук на YouTube і YouTube Music.</small>
       </div>
+      @if (urlList) {
+        <div class="tube-listchoice" role="group" aria-label="Посилання містить плейлист">
+          <span>У посиланні є плейлист</span>
+          <button type="button" [class.active]="listChoice === 'single'" [attr.aria-pressed]="listChoice === 'single'" (click)="chooseList('single')">Тільки це відео</button>
+          <button type="button" [class.active]="listChoice === 'all'" [attr.aria-pressed]="listChoice === 'all'" (click)="chooseList('all')">Увесь плейлист</button>
+        </div>
+      }
       @if (probeResult) {
-        <div class="tube-probe-card" role="status"><span>СИГНАЛ ЗНАЙДЕНО</span><strong>{{probeResult.title}}</strong><small>{{probeResult.uploader}} @if (probeResult.duration !== null) { · {{probeResult.duration}} с }</small><small>{{probeResult.heights.length ? probeResult.heights.join('p / ') + 'p' : (probeResult.videoKnown ? 'Відеороздільність не визначена' : 'Формати не визначені')}}</small></div>
+        <div class="tube-probe-card" [class.is-list]="probeResult.kind === 'playlist'" role="status">
+          <span>{{ probeResult.kind === 'playlist' ? 'ПЛЕЙЛИСТ · ' + probeResult.count + ' ' + (probeResult.count === 1 ? 'ЕЛЕМЕНТ' : 'ЕЛЕМЕНТІВ') : 'СИГНАЛ ЗНАЙДЕНО' }}</span>
+          <strong>{{probeResult.title}}</strong>
+          <small>{{probeResult.uploader}}@if (probeResult.duration !== null) { · {{ formatDuration(probeResult.duration) }} }</small>
+          @if (probeResult.kind === 'playlist') {
+            <div class="tube-list-limit">
+              <label for="tube-list-limit">Скільки взяти</label>
+              <input id="tube-list-limit" type="number" min="0" inputmode="numeric" class="form-control" [(ngModel)]="playlistItemLimit" [ngModelOptions]="{standalone: true}">
+              <small>0 = усі. Кожен елемент піде в чергу окремо, у теку з назвою плейлиста.</small>
+            </div>
+            @if (probeResult.entries?.length) {
+              <details class="tube-tracklist">
+                <summary>Склад ({{probeResult.entries!.length}}@if (probeResult.count && probeResult.count > probeResult.entries!.length) {+})</summary>
+                <ol>
+                  @for (e of probeResult.entries; track $index) {
+                    <li><span>{{e.title}}</span>@if (e.duration !== null) {<small>{{ formatDuration(e.duration) }}</small>}</li>
+                  }
+                </ol>
+              </details>
+            }
+          } @else {
+            <small>{{probeResult.heights.length ? probeResult.heights.join('p / ') + 'p' : (probeResult.videoKnown ? 'Відеороздільність не визначена' : 'Формати не визначені')}}</small>
+          }
+        </div>
       }
       @if (probeError) {<div class="tube-probe-error" role="alert">{{probeError}}</div>}
+      @if (searchError) {<div class="tube-probe-error" role="alert">{{searchError}}</div>}
       <div class="tube-preset-label"><span>02 / ПРЕСЕТ</span><button type="button" class="tube-custom" [class.active]="selectedPreset === 'custom'" (click)="selectedPreset = 'custom'">Вручну</button></div>
-      <div class="tube-presets" role="group" aria-label="Пресети завантаження">
+      <div class="tube-presets" id="tube-presets" role="group" aria-label="Пресети завантаження">
         @for (preset of quickPresets; track preset.id) {
           <button type="button" class="tube-preset" [class.selected]="selectedPreset === preset.id" [attr.aria-pressed]="selectedPreset === preset.id" [disabled]="addInProgress || !presetAvailable(preset.id)" (click)="selectedPreset = preset.id">
             <span class="tube-preset-icon" aria-hidden="true">{{preset.icon}}</span><strong>{{preset.label}}</strong><small>{{preset.meta}}</small>
@@ -43,6 +82,56 @@
         <label class="tube-sponsor"><input type="checkbox" [ngModelOptions]="{standalone: true}" [(ngModel)]="sponsorblock" (change)="sponsorblockChanged()" [disabled]="addInProgress"> Вирізати рекламу (YouTube)</label>
         <button class="btn btn-primary tube-download" type="button" (click)="quickDownload()" [disabled]="downloads.loading || addInProgress || !addUrl?.trim() || (selectedPreset !== 'custom' && !presetAvailable(selectedPreset))"><fa-icon [icon]="faDownload" class="me-2" />Завантажити</button>
       </div>
+      @if (searchResult) {
+        <section class="tube-results" id="tube-results" aria-labelledby="tube-results-title">
+          <div class="tube-results-head">
+            <span class="tube-index">03 / ЗНАЙДЕНО</span>
+            <h2 id="tube-results-title" data-m0-glitch="step-echo">«{{searchResult.query}}»</h2>
+            <span class="tube-results-debris" aria-hidden="true">ytsearch{{searchResult.youtube.length}}:// music.search →</span>
+            <small class="tube-results-preset">Кнопка ⬇ бере пресет <b>{{ currentPresetLabel }}</b></small>
+          </div>
+          <div class="tube-filters">
+            <div class="tube-seg" role="group" aria-label="Джерело">
+              <button type="button" [class.active]="searchSource === 'all'" [attr.aria-pressed]="searchSource === 'all'" (click)="searchSource = 'all'">Усе <span>{{searchResult.youtube.length + searchResult.music.length}}</span></button>
+              <button type="button" [class.active]="searchSource === 'music'" [attr.aria-pressed]="searchSource === 'music'" (click)="searchSource = 'music'">YT Music <span>{{searchResult.music.length}}</span></button>
+              <button type="button" [class.active]="searchSource === 'youtube'" [attr.aria-pressed]="searchSource === 'youtube'" (click)="searchSource = 'youtube'">YouTube <span>{{searchResult.youtube.length}}</span></button>
+            </div>
+            <div class="tube-seg" role="group" aria-label="Тип">
+              <button type="button" [class.active]="searchKind === 'all'" [attr.aria-pressed]="searchKind === 'all'" (click)="searchKind = 'all'">Будь-що</button>
+              <button type="button" [class.active]="searchKind === 'single'" [attr.aria-pressed]="searchKind === 'single'" (click)="searchKind = 'single'">Треки й відео</button>
+              <button type="button" [class.active]="searchKind === 'list'" [attr.aria-pressed]="searchKind === 'list'" (click)="searchKind = 'list'">Альбоми й плейлисти</button>
+            </div>
+          </div>
+          @for (err of searchResult.errors | keyvalue; track err.key) {
+            <div class="tube-probe-error" role="alert">{{ err.key === 'music' ? 'YouTube Music' : 'YouTube' }}: {{err.value}}</div>
+          }
+          <ol class="tube-results-list">
+            @for (item of visibleResults; track item.source + item.url) {
+              <li class="tube-result" [class.is-music]="item.source === 'music'" [class.is-list]="isListKind(item.kind)">
+                <span class="tube-thumb" aria-hidden="true">
+                  @if (item.thumbnail) {<img [src]="item.thumbnail" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async">}
+                  @if (isListKind(item.kind)) {<i>≡</i>}
+                </span>
+                <span class="tube-result-body">
+                  <span class="tube-kind">{{ kindLabels[item.kind] }} · {{ item.source === 'music' ? 'YT Music' : 'YouTube' }}</span>
+                  <strong>{{item.title}}</strong>
+                  <small>{{ resultMeta(item) }}</small>
+                </span>
+                <span class="tube-result-actions">
+                  <button type="button" class="tube-pick" (click)="pickResult(item)" [attr.aria-label]="'Обрати: ' + item.title">Обрати</button>
+                  @if (queuedResults.has(item.url)) {
+                    <span class="tube-queued" role="status">✓ у черзі</span>
+                  } @else {
+                    <button type="button" class="tube-get" (click)="downloadResult(item)" [disabled]="addInProgress || downloads.loading" [attr.aria-label]="'Завантажити: ' + item.title"><fa-icon [icon]="faDownload" /></button>
+                  }
+                </span>
+              </li>
+            } @empty {
+              <li class="tube-result-empty">Нічого під цей фільтр.</li>
+            }
+          </ol>
+        </section>
+      }
       <!-- Options Row -->
       <div class="row mb-3 g-2 tube-options" [hidden]="selectedPreset !== 'custom'">
         @if (downloadType === 'video') {
@@ -163,7 +252,7 @@
           </div>
           <div class="col-12 col-md-6 col-lg-3">
             <div class="input-group">
-              <span class="input-group-text help-title" ngbPopover="Subtitle output format for captions mode." triggers="click" autoClose="outside" container="body">Формат</span>
+              <span class="input-group-text help-title" ngbPopover="Формат файлу субтитрів." triggers="click" autoClose="outside" container="body">Формат</span>
               <select class="form-select"
                 name="format"
                 [(ngModel)]="format"
@@ -177,7 +266,7 @@
           </div>
           <div class="col-12 col-md-6 col-lg-3">
             <div class="input-group">
-              <span class="input-group-text help-title" ngbPopover="Subtitle language (you can type any language code)." triggers="click" autoClose="outside" container="body">Language</span>
+              <span class="input-group-text help-title" ngbPopover="Мова субтитрів (можна ввести будь-який код мови)." triggers="click" autoClose="outside" container="body">Мова</span>
               <input class="form-control"
                 type="text"
                 list="subtitleLanguageOptions"
@@ -185,7 +274,7 @@
                 [(ngModel)]="subtitleLanguage"
                 (change)="subtitleLanguageChanged()"
                 [disabled]="addInProgress || downloads.loading"
-                placeholder="e.g. en, es, zh-Hans">
+                placeholder="напр. uk, en, de">
               <datalist id="subtitleLanguageOptions">
                 @for (lang of subtitleLanguages; track lang.id) {
                   <option [value]="lang.id">{{ lang.text }}</option>
@@ -195,7 +284,7 @@
           </div>
           <div class="col-12 col-md-6 col-lg-3">
             <div class="input-group">
-              <span class="input-group-text help-title" ngbPopover="Choose manual, auto, or fallback preference for captions mode." triggers="click" autoClose="outside" container="body">Subtitle Source</span>
+              <span class="input-group-text help-title" ngbPopover="Ручні, автоматичні або ручні з автозапасом." triggers="click" autoClose="outside" container="body">Джерело субтитрів</span>
               <select class="form-select"
                 name="subtitleMode"
                 [(ngModel)]="subtitleMode"
@@ -252,14 +341,14 @@
           <div class="collapse show" id="advancedOptions" [ngbCollapse]="!isAdvancedOpen">
             <div class="pt-1 pb-2">
               <!-- Output -->
-              <div class="settings-section-label">Output</div>
+              <div class="settings-section-label">Вихід</div>
               <div class="row g-3">
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Type to filter existing folders, or enter a new folder name." triggers="click" autoClose="outside" container="body">Download Folder</span>
+                    <span class="input-group-text help-title" ngbPopover="Почни вводити, щоб відфільтрувати наявні теки, або введи нову." triggers="click" autoClose="outside" container="body">Тека</span>
                     <input type="text"
                       class="form-control"
-                      placeholder="Default"
+                      placeholder="Типово"
                       name="folder"
                       [(ngModel)]="folder"
                       [ngbTypeahead]="searchFolder"
@@ -272,10 +361,10 @@
                 </div>
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Add a prefix to downloaded filenames." triggers="click" autoClose="outside" container="body">Custom Name Prefix</span>
+                    <span class="input-group-text help-title" ngbPopover="Префікс до назв файлів." triggers="click" autoClose="outside" container="body">Префікс назви</span>
                     <input type="text"
                       class="form-control"
-                      placeholder="Default"
+                      placeholder="Типово"
                       name="customNamePrefix"
                       [(ngModel)]="customNamePrefix"
                       [disabled]="addInProgress || downloads.loading">
@@ -290,7 +379,7 @@
                           [disabled]="addInProgress || downloads.loading">
                         <label class="form-check-label" for="checkbox-sponsorblock"
                           ngbPopover="Cut out sponsor segments using SponsorBlock's crowd-sourced markers (YouTube only)."
-                          triggers="hover" container="body">Remove sponsor segments</label>
+                          triggers="hover" container="body">Вирізати рекламу</label>
                       </div>
                     </div>
                     <div class="col-auto">
@@ -298,13 +387,13 @@
                         <input class="form-check-input" type="checkbox" role="switch" id="checkbox-split-chapters"
                           name="splitByChapters" [(ngModel)]="splitByChapters" (change)="splitByChaptersChanged()"
                           [disabled]="addInProgress || downloads.loading">
-                        <label class="form-check-label" for="checkbox-split-chapters">Split by chapters</label>
+                        <label class="form-check-label" for="checkbox-split-chapters">Ділити за розділами</label>
                       </div>
                     </div>
                     @if (splitByChapters) {
                     <div class="col">
                       <div class="input-group">
-                        <span class="input-group-text help-title" ngbPopover="Output template for chapter files." triggers="click" autoClose="outside" container="body">Template</span>
+                        <span class="input-group-text help-title" ngbPopover="Шаблон назв файлів-розділів." triggers="click" autoClose="outside" container="body">Шаблон</span>
                         <input type="text" class="form-control" name="chapterTemplate" [(ngModel)]="chapterTemplate"
                           (change)="chapterTemplateChanged()" [disabled]="addInProgress || downloads.loading">
                       </div>
@@ -315,7 +404,7 @@
                 @if (downloadType === 'video' || downloadType === 'audio') {
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Optional start time (seconds, M:SS, or H:MM:SS). Blank = from start or YouTube &t= in URL." triggers="click" autoClose="outside" container="body">Clip start</span>
+                    <span class="input-group-text help-title" ngbPopover="Optional start time (seconds, M:SS, or H:MM:SS). Blank = from start or YouTube &t= in URL." triggers="click" autoClose="outside" container="body">Початок фрагмента</span>
                     <input type="text"
                       class="form-control"
                       name="clipStart"
@@ -327,7 +416,7 @@
                 </div>
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Optional end time. Blank = until end of media." triggers="click" autoClose="outside" container="body">Clip end</span>
+                    <span class="input-group-text help-title" ngbPopover="Необовʼязково. Порожньо = до кінця." triggers="click" autoClose="outside" container="body">Кінець фрагмента</span>
                     <input type="text"
                       class="form-control"
                       name="clipEnd"
@@ -341,28 +430,28 @@
               </div>
 
               <!-- Behavior -->
-              <div class="settings-section-label">Behavior</div>
+              <div class="settings-section-label">Поведінка</div>
               <div class="row g-3">
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Automatically start downloads when added." triggers="click" autoClose="outside" container="body">Auto Start</span>
+                    <span class="input-group-text help-title" ngbPopover="Починати завантаження одразу після додавання." triggers="click" autoClose="outside" container="body">Автостарт</span>
                     <select class="form-select"
                       name="autoStart"
                       [(ngModel)]="autoStart"
                       (change)="autoStartChanged()"
                       [disabled]="addInProgress || downloads.loading">
-                      <option [ngValue]="true">Yes</option>
+                      <option [ngValue]="true">Так</option>
                       <option [ngValue]="false">No</option>
                     </select>
                   </div>
                 </div>
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Maximum number of items to download from a playlist or channel (0 = no limit)." triggers="click" autoClose="outside" container="body">Items Limit</span>
+                    <span class="input-group-text help-title" ngbPopover="Скільки елементів брати з плейлиста чи каналу (0 = усі)." triggers="click" autoClose="outside" container="body">Ліміт плейлиста</span>
                     <input type="number"
                       min="0"
                       class="form-control"
-                      placeholder="Default"
+                      placeholder="Типово"
                       name="playlistItemLimit"
                       (keydown)="isNumber($event)"
                       [(ngModel)]="playlistItemLimit"
@@ -376,14 +465,14 @@
               <div class="row g-3">
                 <div class="col-12" [class.col-md-6]="allowYtdlOptionsOverrides()">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Choose one or more yt-dlp option presets configured on the server (applied in order)." triggers="click" autoClose="outside" container="body">Option Presets</span>
+                    <span class="input-group-text help-title" ngbPopover="Серверні пресети опцій yt-dlp (застосовуються по черзі)." triggers="click" autoClose="outside" container="body">Пресети опцій</span>
                     <ng-select
                       class="flex-grow-1"
                       name="ytdlOptionsPresets"
                       [items]="ytdlOptionPresetNames"
                       [multiple]="true"
                       [closeOnSelect]="false"
-                      placeholder="Default"
+                      placeholder="Типово"
                       [(ngModel)]="ytdlOptionsPresets"
                       (ngModelChange)="ytdlOptionsPresetsChanged()"
                       [disabled]="addInProgress || downloads.loading" />
@@ -392,7 +481,7 @@
                 @if (allowYtdlOptionsOverrides()) {
                 <div class="col-md-6">
                   <div class="input-group">
-                    <span class="input-group-text help-title" ngbPopover="Optional per-download yt-dlp overrides as a JSON object." triggers="click" autoClose="outside" container="body">Custom yt-dlp Options</span>
+                    <span class="input-group-text help-title" ngbPopover="Власні опції yt-dlp для цього завантаження, JSON-обʼєкт." triggers="click" autoClose="outside" container="body">Власні опції yt-dlp</span>
                     <input type="text"
                       class="form-control"
                       placeholder='e.g. {"writesubtitles": true}'
@@ -406,10 +495,10 @@
               </div>
 
               <!-- Tools -->
-              <div class="settings-section-label">Tools</div>
+              <div class="settings-section-label">Інструменти</div>
               <div class="row g-3">
                 <div class="col-md-4">
-                  <div class="action-group-label help-title" ngbPopover="Upload a cookies.txt file from your browser to authenticate restricted or private downloads." triggers="click" autoClose="outside" container="body">Cookies</div>
+                  <div class="action-group-label help-title" ngbPopover="cookies.txt із браузера, де ти залогінений у YouTube. Потрібно, коли YouTube відповідає «Sign in to confirm you’re not a bot»." triggers="click" autoClose="outside" container="body">Cookies</div>
                   <input type="file" id="cookie-upload" class="d-none" accept=".txt"
                     (change)="onCookieFileSelect($event)"
                     [disabled]="cookieUploadInProgress || addInProgress">
@@ -489,8 +578,8 @@
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 id="batch-import-modal-title" class="modal-title">Batch Імпорт</h5>
-          <button type="button" class="btn-close" aria-label="Close" (click)="closeBatchImportModal()"></button>
+          <h5 id="batch-import-modal-title" class="modal-title">Пакетний імпорт</h5>
+          <button type="button" class="btn-close" aria-label="Закрити" (click)="closeBatchImportModal()"></button>
         </div>
         <div class="modal-body">
           <textarea id="batch-import-textarea" [(ngModel)]="batchImportText" class="form-control" rows="6"
@@ -520,7 +609,7 @@
               Cancel Import
             </button>
           }
-          <button type="button" class="btn btn-secondary" (click)="closeBatchImportModal()">Close</button>
+          <button type="button" class="btn btn-secondary" (click)="closeBatchImportModal()">Закрити</button>
           <button type="button" class="btn btn-primary" (click)="startBatchImport()" [disabled]="importInProgress">
             Імпорт
           </button>
@@ -587,7 +676,7 @@
                     <ngb-progressbar height="1.5rem" [showValue]="!isIndeterminate(download.value)" [striped]="isIndeterminate(download.value)" [animated]="isIndeterminate(download.value)" type="success"
                     [value]="isIndeterminate(download.value) ? 100 : download.value.percent" class="download-progressbar">
                       @if (download.value.status === 'postprocessing') {
-                        <span>Post-processing</span>
+                        <span>Обробка</span>
                       }
                     </ngb-progressbar>
                   }
@@ -620,7 +709,7 @@
   </div>
   @if (!completedCollapsed) {
     <div class="tube-toolbar">
-      <button type="button" class="btn btn-link text-decoration-none px-0 me-4" (click)="toggleSortOrder()" ngbTooltip="{{ sortAscending ? 'Oldest first' : 'Newest first' }}"><fa-icon [icon]="sortAscending ? faSortAmountUp : faSortAmountDown" />&nbsp; {{ sortAscending ? 'Oldest first' : 'Newest first' }}</button>
+      <button type="button" class="btn btn-link text-decoration-none px-0 me-4" (click)="toggleSortOrder()" ngbTooltip="{{ sortAscending ? 'Спершу старі' : 'Спершу нові' }}"><fa-icon [icon]="sortAscending ? faSortAmountUp : faSortAmountDown" />&nbsp; {{ sortAscending ? 'Спершу старі' : 'Спершу нові' }}</button>
       <button type="button" class="btn btn-link text-decoration-none px-0 me-4" disabled #doneDelSelected (click)="delSelectedDownloads('done')"><fa-icon [icon]="faTrashAlt" />&nbsp; Прибрати вибрані</button>
       <button type="button" class="btn btn-link text-decoration-none px-0 me-4" [disabled]="!hasCompletedDone" (click)="clearCompletedDownloads()"><fa-icon [icon]="faCheckCircle" />&nbsp; Очистити завершені</button>
       <button type="button" class="btn btn-link text-decoration-none px-0 me-4" [disabled]="!hasFailedDone" (click)="clearFailedDownloads()"><fa-icon [icon]="faTimesCircle" />&nbsp; Очистити помилки</button>
@@ -637,7 +726,7 @@
             <th scope="col">Медіа</th>
             <th scope="col">Тип</th>
             <th scope="col">Якість</th>
-            <th scope="col">Codec / Format</th>
+            <th scope="col">Кодек / формат</th>
             <th scope="col">Розмір</th>
             <th scope="col">Дата</th>
             <th scope="col" style="width: 8rem;"></th>
@@ -651,7 +740,7 @@
                 <app-item-checkbox [id]="entry[0]" [master]="doneMasterCheckboxRef" [checkable]="entry[1]" />
               </td>
               <td>
-                <div style="display: inline-block; width: 1.5rem;">
+                <div class="tube-status">
                   @if (entry[1].status === 'finished') {
                     <fa-icon [icon]="faCheckCircle" class="text-success" />
                   }
@@ -664,7 +753,7 @@
                     </button>
                   }
                 </div>
-                <span ngbTooltip="{{buildResultItemTooltip(entry[1])}}">@if (!!entry[1].filename) {
+                <span class="tube-title" ngbTooltip="{{buildResultItemTooltip(entry[1])}}">@if (!!entry[1].filename) {
                   <a href="{{buildDownloadLink(entry[1])}}" target="_blank">{{ entry[1].title }}</a>
                 } @else {
                   @if (entry[1].status === 'error') {
@@ -685,10 +774,10 @@
                     <div class="d-flex justify-content-between align-items-start">
                       <div class="flex-grow-1">
                         @if (entry[1].msg) {
-                          <div class="mb-1"><strong>Message:</strong> {{entry[1].msg}}</div>
+                          <div class="mb-1"><strong>Повідомлення:</strong> {{entry[1].msg}}</div>
                         }
                         @if (entry[1].error) {
-                          <div class="mb-1"><strong>Error:</strong> {{entry[1].error}}</div>
+                          <div class="mb-1"><strong>Помилка:</strong> {{entry[1].error}}</div>
                         }
                         <div class="text-muted" style="word-break: break-all;"><strong>URL:</strong> {{entry[1].url}}</div>
                       </div>
