@@ -60,6 +60,9 @@ RUN BGUTIL_TAG="$(curl -Ls -o /dev/null -w '%{url_effective}' https://github.com
 COPY app ./app
 COPY --from=builder /metube/dist/metube ./ui/dist/metube
 
+# Keep the extractor current without invalidating the base dependency layer.
+RUN python3 -m pip install --no-cache-dir --upgrade "yt-dlp[default]==2026.11.23"
+
 ENV PUID=1000
 ENV PGID=1000
 ENV UMASK=022
