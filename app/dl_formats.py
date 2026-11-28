@@ -1,6 +1,6 @@
 import copy
 
-AUDIO_FORMATS = ("m4a", "mp3", "opus", "wav", "flac", "raw")
+AUDIO_FORMATS = ("aac", "m4a", "mp3", "opus", "wav", "flac", "raw")
 CAPTION_MODES = ("auto_only", "manual_only", "prefer_manual", "prefer_auto")
 
 
@@ -73,7 +73,7 @@ def get_format(download_type: str, codec: str, format: str, quality: str) -> str
     if download_type == "audio":
         if format not in AUDIO_FORMATS:
             raise ValueError(f"Unknown audio format {format}")
-        if format == "raw" or (format == "m4a" and quality == "256"):
+        if format in ("raw", "aac") or (format == "m4a" and quality == "256"):
             return "bestaudio"
         return f"bestaudio[ext={format}]/bestaudio/best"
 
@@ -134,7 +134,7 @@ def get_opts(
             }
         )
 
-        if format != "wav" and "writethumbnail" not in opts:
+        if format not in ("wav", "aac") and "writethumbnail" not in opts:
             opts["writethumbnail"] = True
             postprocessors.append(
                 {

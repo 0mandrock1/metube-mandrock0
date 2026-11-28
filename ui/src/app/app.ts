@@ -86,10 +86,11 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   readonly kindLabels: Record<string, string> = {video: 'Відео', track: 'Трек', album: 'Альбом', playlist: 'Плейлист'};
   probeError = '';
   private probeSequence = 0;
-  selectedPreset = 'a256';
+  selectedPreset = 'aac256';
   get quickPresets() {
     const audio = [
-      {id: 'a256', label: 'AAC', meta: 'M4A · 256k', icon: '♫'},
+      {id: 'aac256', label: 'AAC', meta: '.aac · 256k', icon: '♫'},
+      {id: 'a256', label: 'M4A', meta: 'AAC · 256k', icon: '♫'},
       {id: 'raw', label: 'RAW', meta: 'Оригінал аудіо', icon: '≋'},
     ];
     const heights = this.probeResult?.videoKnown ? this.probeResult.heights : [360, 720, 1080];
@@ -275,7 +276,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   private presetOverrides(id: string): Partial<AddDownloadPayload> {
     const video = id.startsWith('v');
     return {downloadType: video ? 'video' : 'audio', codec: 'auto',
-      format: video ? 'mp4' : id === 'raw' ? 'raw' : 'm4a',
+      format: video ? 'mp4' : id === 'raw' ? 'raw' : id === 'aac256' ? 'aac' : 'm4a',
       quality: video ? id.slice(1) : id === 'raw' ? 'best' : '256',
       splitByChapters: false};
   }

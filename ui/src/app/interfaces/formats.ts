@@ -44,6 +44,16 @@ export const VIDEO_QUALITIES: Quality[] = [
 
 export const AUDIO_FORMATS: AudioFormatOption[] = [
   {
+    id: "aac",
+    text: "AAC (.aac)",
+    qualities: [
+      { id: "256", text: "256 kbps" },
+      { id: "192", text: "192 kbps" },
+      { id: "128", text: "128 kbps" },
+      { id: "best", text: "Best" },
+    ],
+  },
+  {
     id: "m4a",
     text: "M4A",
     qualities: [

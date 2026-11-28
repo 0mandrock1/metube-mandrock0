@@ -373,7 +373,7 @@ SUBTITLE_LANGUAGE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,34}$')
 VALID_DOWNLOAD_TYPES = {'video', 'audio', 'captions', 'thumbnail'}
 VALID_VIDEO_CODECS = {'auto', 'h264', 'h265', 'av1', 'vp9'}
 VALID_VIDEO_FORMATS = {'any', 'mp4', 'ios'}
-VALID_AUDIO_FORMATS = {'m4a', 'mp3', 'opus', 'wav', 'flac', 'raw'}
+VALID_AUDIO_FORMATS = {'aac', 'm4a', 'mp3', 'opus', 'wav', 'flac', 'raw'}
 VALID_THUMBNAIL_FORMATS = {'jpg'}
 def _parse_ytdl_options_overrides(value, *, enabled: bool) -> dict:
     if value is None or value == '':
@@ -810,7 +810,7 @@ def parse_download_options(post: dict) -> dict:
         allowed_audio_qualities = {'best'}
         if format == 'mp3':
             allowed_audio_qualities |= {'320', '192', '128'}
-        elif format == 'm4a':
+        elif format in ('m4a', 'aac'):
             allowed_audio_qualities |= {'256', '192', '128'}
         if quality not in allowed_audio_qualities:
             raise web.HTTPBadRequest(reason=f'quality must be one of {sorted(allowed_audio_qualities)} for format {format}')

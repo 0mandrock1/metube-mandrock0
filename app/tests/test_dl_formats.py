@@ -39,6 +39,12 @@ class DlFormatsTests(unittest.TestCase):
             with self.subTest(fmt=fmt):
                 self.assertIn(f"ext={fmt}", get_format("audio", "auto", fmt, "best"))
 
+    def test_raw_aac_uses_best_source_without_cover(self):
+        self.assertEqual(get_format("audio", "auto", "aac", "256"), "bestaudio")
+        opts = get_opts("audio", "auto", "aac", "256", {})
+        self.assertEqual(opts["postprocessors"], [{"key": "FFmpegExtractAudio", "preferredcodec": "aac", "preferredquality": "256"}])
+        self.assertNotIn("writethumbnail", opts)
+
     def test_video_unknown_format_raises(self):
         with self.assertRaises(ValueError):
             get_format("video", "auto", "mkv", "best")

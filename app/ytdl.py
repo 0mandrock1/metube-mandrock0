@@ -297,6 +297,29 @@ class _TubeAac256PP(FFmpegPostProcessor):
         return ([src] if src != target else []), information
 
 
+class _TubeRawAacPP(FFmpegPostProcessor):
+    """Write real ADTS AAC, not an MP4 container with an AAC codec."""
+    def __init__(self, downloader, quality):
+        super().__init__(downloader)
+        self.quality = quality
+
+    def run(self, information):
+        src = information['filepath']
+        target = os.path.splitext(src)[0] + '.aac'
+        fd, tmp = tempfile.mkstemp(prefix='.tube-adts-', suffix='.aac', dir=os.path.dirname(src) or '.')
+        os.close(fd)
+        try:
+            copy_audio = self.quality == 'best' and self.get_audio_codec(src) == 'aac'
+            codec_args = ['-c:a', 'copy'] if copy_audio else ['-c:a', 'aac', '-b:a', ('256' if self.quality == 'best' else self.quality) + 'k']
+            self.run_ffmpeg(src, tmp, ['-map', '0:a:0', '-vn', *codec_args, '-f', 'adts'])
+            os.replace(tmp, target)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        information.update(filepath=target, ext='aac', acodec='aac')
+        return ([src] if src != target else []), information
+
+
 class _ConfinedYoutubeDL(yt_dlp.YoutubeDL):
     """A ``YoutubeDL`` that refuses to emit any output path outside the allowed roots.
 
@@ -848,17 +871,22 @@ class Download:
     def _make_youtube_dl(self, params):
         force_aac = (getattr(self.info, 'download_type', '') == 'audio'
                      and self.info.format == 'm4a' and self.info.quality == '256')
-        defs = params.get('postprocessors', []) if force_aac else []
+        raw_aac = getattr(self.info, 'download_type', '') == 'audio' and self.info.format == 'aac'
+        custom_aac = force_aac or raw_aac
+        defs = params.get('postprocessors', []) if custom_aac else []
         ydl = _ConfinedYoutubeDL(
-            params={**params, 'postprocessors': []} if force_aac else params,
+            params={**params, 'postprocessors': []} if custom_aac else params,
             allowed_roots=(self.download_dir, self.temp_dir),
         )
-        if force_aac:
+        if custom_aac:
             for definition in defs:
                 args = dict(definition)
                 key = args.pop('key')
                 when = args.pop('when', 'post_process')
-                pp = _TubeAac256PP(ydl) if key == 'FFmpegExtractAudio' else get_postprocessor(key)(ydl, **args)
+                if key == 'FFmpegExtractAudio':
+                    pp = _TubeRawAacPP(ydl, self.info.quality) if raw_aac else _TubeAac256PP(ydl)
+                else:
+                    pp = get_postprocessor(key)(ydl, **args)
                 ydl.add_post_processor(pp, when=when)
         if getattr(self.info, 'download_type', '') == 'audio':
             ydl.add_post_processor(_AlbumArtistPostProcessor(ydl), when='pre_process')
