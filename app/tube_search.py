@@ -27,6 +27,11 @@ _DURATION = re.compile(r'^(\d+:)?\d{1,2}:\d{2}$')
 _DATE = re.compile(r'^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$')
 
 
+# Search goes direct: through WARP, YouTube Music answers with a thinner, other-region
+# result set. The proxy is only the fallback when the direct request fails.
+_VIA_PROXY = False
+
+
 class QuietLogger:
     def debug(self, msg): pass
     def warning(self, msg): pass
@@ -37,7 +42,7 @@ def _ydl(extra=None):
     opts = {'quiet': True, 'no_warnings': True, 'skip_download': True,
             'socket_timeout': 10, 'retries': 0, 'extractor_retries': 0,
             'logger': QuietLogger()}
-    if configured_proxy():
+    if _VIA_PROXY and configured_proxy():
         opts['proxy'] = configured_proxy()
     opts.update(extra or {})
     return yt_dlp.YoutubeDL(opts)
@@ -213,15 +218,27 @@ def _safe(fn, query):
         return [], 'Джерело не відповіло.'
 
 
+def _search_both(query):
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        yt = pool.submit(_safe, search_youtube, query)
+        mu = pool.submit(_safe, search_music, query)
+        return yt.result(), mu.result()
+
+
 def run(query):
+    global _VIA_PROXY
     query = ' '.join(str(query or '').split())[:MAX_QUERY]
     if len(query) < 2:
         return {'error': 'Запит закороткий.'}
     install_socket_guard(False, proxy_urls=(configured_proxy(),), service_urls=('http://127.0.0.1:4416',))
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        yt = pool.submit(_safe, search_youtube, query)
-        mu = pool.submit(_safe, search_music, query)
-        (yt_items, yt_err), (mu_items, mu_err) = yt.result(), mu.result()
+    (yt_items, yt_err), (mu_items, mu_err) = _search_both(query)
+    if (yt_err or mu_err) and configured_proxy():
+        _VIA_PROXY = True
+        (yt2, yt2_err), (mu2, mu2_err) = _search_both(query)
+        if yt_err and not yt2_err:
+            yt_items, yt_err = yt2, None
+        if mu_err and not mu2_err:
+            mu_items, mu_err = mu2, None
     if yt_err and mu_err:
         return {'error': yt_err}
     return {'query': query, 'youtube': yt_items, 'music': mu_items,

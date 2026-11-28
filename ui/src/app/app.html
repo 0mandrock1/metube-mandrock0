@@ -78,11 +78,21 @@
           </button>
         }
       </div>
+      <fieldset class="tube-sb" [disabled]="addInProgress">
+        <legend>Вирізати з відео YouTube <small>SponsorBlock</small></legend>
+        <div class="tube-sb-chips" role="group" aria-label="Сегменти, які вирізати">
+          @for (o of sponsorOptions; track o.id) {
+            <button type="button" class="tube-sb-chip" [class.on]="sponsorCats.includes(o.id)" [attr.aria-pressed]="sponsorCats.includes(o.id)" (click)="toggleSponsorCat(o.id)"><span class="tube-sb-box" aria-hidden="true"></span>{{o.label}}</button>
+          }
+        </div>
+      </fieldset>
       <div class="tube-run">
-        <label class="tube-sponsor"><input type="checkbox" [ngModelOptions]="{standalone: true}" [(ngModel)]="sponsorblock" (change)="sponsorblockChanged()" [disabled]="addInProgress"> Вирізати рекламу (YouTube)</label>
         <button class="btn btn-primary tube-download" type="button" (click)="quickDownload()" [disabled]="downloads.loading || addInProgress || !addUrl?.trim() || (selectedPreset !== 'custom' && !presetAvailable(selectedPreset))"><fa-icon [icon]="faDownload" class="me-2" />Завантажити</button>
       </div>
-      @if (searchResult) {
+      @if (searchBusy) {
+        <div class="tube-search-pending" id="tube-search-pending" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Шукаю «{{searchQuery}}» на YouTube і YouTube Music…</div>
+      }
+      @if (searchResult && !searchBusy) {
         <section class="tube-results" id="tube-results" aria-labelledby="tube-results-title">
           <div class="tube-results-head">
             <span class="tube-index">03 / ЗНАЙДЕНО</span>

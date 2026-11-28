@@ -17,7 +17,7 @@ export interface AddDownloadPayload {
   playlistItemLimit: number;
   autoStart: boolean;
   splitByChapters: boolean;
-  sponsorblock: boolean;
+  sponsorblock: boolean | string[];
   chapterTemplate: string;
   subtitleLanguage: string;
   subtitleMode: string;

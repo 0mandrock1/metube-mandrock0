@@ -11,7 +11,7 @@ export interface Download {
   custom_name_prefix: string;
   playlist_item_limit: number;
   split_by_chapters?: boolean;
-  sponsorblock?: boolean;
+  sponsorblock?: boolean | string[];
   chapter_template?: string;
   subtitle_language?: string;
   subtitle_mode?: string;

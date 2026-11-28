@@ -1,6 +1,6 @@
 import { DatePipe, KeyValuePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, viewChild, inject, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, afterNextRender, viewChild, inject, OnDestroy, OnInit } from '@angular/core';
 import { Observable, OperatorFunction, Subject, Subscription, from, map, merge, debounceTime, distinctUntilChanged, filter, finalize, mergeMap, takeUntil, tap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -69,6 +69,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
   private swUpdate = inject(SwUpdate);
+  private injector = inject(Injector);
 
   addUrl!: string;
   probeBusy = false;
@@ -122,6 +123,8 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     const seq = ++this.searchSequence;
     this.searchBusy = true;
     this.searchError = '';
+    this.searchQuery = q;
+    this.scrollAfterRender('tube-search-pending', 'center');
     this.http.post<TubeSearch & {error?: string}>('search', {q}).subscribe({
       next: result => {
         if (seq !== this.searchSequence) return;
@@ -130,8 +133,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
           this.searchResult = result;
           this.searchSource = 'all';
           this.searchKind = 'all';
-          setTimeout(() => document.getElementById('tube-results')?.scrollIntoView({
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}));
+          this.scrollAfterRender('tube-results', 'start');
         }
         this.searchBusy = false;
         this.cdr.markForCheck();
@@ -143,6 +145,14 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  searchQuery = '';
+
+  /** Scroll once the element exists: OnPush + coalesced change detection renders after a plain setTimeout. */
+  private scrollAfterRender(id: string, block: ScrollLogicalPosition) {
+    afterNextRender(() => document.getElementById(id)?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block}), {injector: this.injector});
   }
 
   get visibleResults(): TubeResult[] {
@@ -288,6 +298,20 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   playlistItemLimit!: number;
   splitByChapters: boolean;
   sponsorblock: boolean;
+  /** SponsorBlock categories cut from YouTube downloads; empty = keep everything. */
+  sponsorCats: string[] = [];
+  readonly sponsorOptions = [
+    {id: 'sponsor', label: 'Реклама'},
+    {id: 'selfpromo', label: 'Самореклама'},
+    {id: 'interaction', label: 'Заклики підписатися'},
+    {id: 'intro', label: 'Заставка'},
+    {id: 'outro', label: 'Кінцівка, титри'},
+    {id: 'preview', label: 'Анонс, повтор'},
+    {id: 'hook', label: 'Тизер на початку'},
+    {id: 'filler', label: 'Відступи'},
+    {id: 'music_offtopic', label: 'Не-музика в кліпах'},
+  ];
+  private readonly defaultSponsorCats = ['sponsor', 'selfpromo', 'interaction'];
   chapterTemplate: string;
   clipStart = '';
   clipEnd = '';
@@ -473,6 +497,11 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
     this.autoStart = this.cookieService.get('metube_auto_start') !== 'false';
     this.splitByChapters = this.cookieService.get('metube_split_chapters') === 'true';
     this.sponsorblock = !this.cookieService.check('metube_sponsorblock') || this.cookieService.get('metube_sponsorblock') === 'true';
+    const savedCats = this.cookieService.check('metube_sponsor_cats') ? this.cookieService.get('metube_sponsor_cats') : null;
+    this.sponsorCats = savedCats !== null
+      ? savedCats.split(',').filter(c => this.sponsorOptions.some(o => o.id === c))
+      : (this.sponsorblock ? [...this.defaultSponsorCats] : []);
+    this.sponsorblock = this.sponsorCats.length > 0;
     // Will be set from backend configuration, use empty string as placeholder
     this.chapterTemplate = this.cookieService.get('metube_chapter_template') || '';
     this.clipStart = this.cookieService.get('metube_clip_start') || '';
@@ -1070,7 +1099,22 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
   }
 
   sponsorblockChanged() {
-    this.cookieService.set('metube_sponsorblock', this.sponsorblock ? 'true' : 'false', { expires: this.settingsCookieExpiryDays });
+    this.sponsorCats = this.sponsorblock ? [...this.defaultSponsorCats] : [];
+    this.saveSponsorCats();
+  }
+
+  toggleSponsorCat(id: string) {
+    this.sponsorCats = this.sponsorCats.includes(id)
+      ? this.sponsorCats.filter(c => c !== id)
+      : this.sponsorOptions.map(o => o.id).filter(c => c === id || this.sponsorCats.includes(c));
+    this.saveSponsorCats();
+  }
+
+  private saveSponsorCats() {
+    this.sponsorblock = this.sponsorCats.length > 0;
+    const opts = { expires: this.settingsCookieExpiryDays };
+    this.cookieService.set('metube_sponsorblock', this.sponsorblock ? 'true' : 'false', opts);
+    this.cookieService.set('metube_sponsor_cats', this.sponsorCats.join(','), opts);
   }
 
   splitByChaptersChanged() {
@@ -1329,7 +1373,7 @@ export class App implements AfterViewInit, OnInit, OnDestroy {
       playlistItemLimit: overrides.playlistItemLimit ?? this.playlistItemLimit,
       autoStart: overrides.autoStart ?? this.autoStart,
       splitByChapters: overrides.splitByChapters ?? this.splitByChapters,
-      sponsorblock: overrides.sponsorblock ?? this.sponsorblock,
+      sponsorblock: overrides.sponsorblock ?? (this.sponsorCats.length ? [...this.sponsorCats] : false),
       chapterTemplate: overrides.chapterTemplate ?? this.chapterTemplate,
       subtitleLanguage: overrides.subtitleLanguage ?? this.subtitleLanguage,
       subtitleMode: overrides.subtitleMode ?? this.subtitleMode,

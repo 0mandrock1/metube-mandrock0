@@ -716,16 +716,26 @@ class SponsorBlockPostprocessorTests(unittest.TestCase):
             [
                 {
                     'key': 'SponsorBlock',
-                    'categories': ['sponsor'],
+                    'categories': ['sponsor', 'selfpromo'],
                     'when': 'after_filter',
                 },
                 {
                     'key': 'ModifyChapters',
-                    'remove_sponsor_segments': ['sponsor'],
+                    'remove_sponsor_segments': ['sponsor', 'selfpromo'],
                     'force_keyframes': False,
                 },
             ],
         )
+
+    def test_sponsorblock_category_list_is_used_as_is(self):
+        download = _make_test_download()
+        download.info.sponsorblock = ['selfpromo', 'interaction']
+
+        params = _capture_ytdl_params(download)
+
+        sb, mc = params['postprocessors'][:2]
+        self.assertEqual(sb['categories'], ['selfpromo', 'interaction'])
+        self.assertEqual(mc['remove_sponsor_segments'], ['selfpromo', 'interaction'])
 
     def test_segment_removal_runs_before_the_chapter_split(self):
         # yt-dlp runs same-stage postprocessors in list order, so ModifyChapters

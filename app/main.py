@@ -754,7 +754,7 @@ def parse_download_options(post: dict) -> dict:
     playlist_item_limit = post.get('playlist_item_limit')
     auto_start = post.get('auto_start')
     split_by_chapters = post.get('split_by_chapters')
-    sponsorblock = bool(post.get('sponsorblock'))
+    sponsorblock = normalize_sponsorblock(post.get('sponsorblock'))
     chapter_template = post.get('chapter_template')
     subtitle_language = post.get('subtitle_language')
     subtitle_mode = post.get('subtitle_mode')
@@ -951,6 +951,18 @@ async def tube_search(request):
             data = {'error': 'Пошук не вдався.'}
         log.info('Tube search result=%s', 'error' if 'error' in data else 'ok')
         return web.json_response(data)
+
+
+SPONSORBLOCK_CATEGORIES = ('sponsor', 'selfpromo', 'interaction', 'intro', 'outro',
+                           'preview', 'hook', 'filler', 'music_offtopic')
+
+
+def normalize_sponsorblock(raw):
+    """A list picks SponsorBlock categories to cut; a bool keeps the old sponsor+selfpromo switch."""
+    if isinstance(raw, list):
+        picked = [c for c in SPONSORBLOCK_CATEGORIES if c in raw]
+        return picked or False
+    return bool(raw)
 
 
 @routes.post(config.URL_PREFIX + 'add')

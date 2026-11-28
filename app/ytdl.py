@@ -925,17 +925,19 @@ class Download:
             # rewrite the chapter list before FFmpegSplitChapters cuts the file
             # up, or the chapter files keep the sponsor segments and the
             # removal desyncs the remaining chapter timings.
-            if getattr(self.info, 'sponsorblock', False):
+            sb = getattr(self.info, 'sponsorblock', False)
+            sb_categories = list(sb) if isinstance(sb, (list, tuple)) else (['sponsor', 'selfpromo'] if sb else [])
+            if sb_categories:
                 if 'postprocessors' not in ytdl_params:
                     ytdl_params['postprocessors'] = []
                 ytdl_params['postprocessors'].append({
                     'key': 'SponsorBlock',
-                    'categories': ['sponsor', 'selfpromo'],
+                    'categories': sb_categories,
                     'when': 'after_filter',
                 })
                 ytdl_params['postprocessors'].append({
                     'key': 'ModifyChapters',
-                    'remove_sponsor_segments': ['sponsor', 'selfpromo'],
+                    'remove_sponsor_segments': sb_categories,
                     'force_keyframes': False,
                 })
 

@@ -326,3 +326,18 @@ main .btn.btn-link.p-0 {display:inline-block;vertical-align:middle;}
 .tube-check {display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin:-.6rem;padding:0;cursor:pointer;}
 .tube-check .form-check-input {float:none;margin:0;}
 .tube-title {display:inline-block;max-width:calc(100% - 3rem);vertical-align:middle;}
+/* SponsorBlock categories: one chip per segment type, like the bot's checkboxes */
+.tube-sb {border:0;margin:.9rem 0 0;padding:0;min-width:0;}
+.tube-sb legend {font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--foreground);margin-bottom:.45rem;float:none;width:auto;}
+.tube-sb legend small {font-weight:600;color:var(--info);margin-left:.35rem;letter-spacing:.04em;}
+.tube-sb-chips {display:flex;flex-wrap:wrap;gap:.4rem;}
+.tube-sb-chip {display:inline-flex;align-items:center;gap:.45rem;min-height:2.75rem;padding:.35rem .8rem;border:1px solid var(--border);border-radius:999px;font-size:.8rem;cursor:pointer;color:var(--foreground);background:transparent;transition:border-color .15s,background-color .15s;}
+.tube-sb-box {width:1.05rem;height:1.05rem;flex-shrink:0;border:2px solid var(--muted-foreground,currentColor);border-radius:.2rem;display:inline-grid;place-items:center;}
+.tube-sb-chip.on .tube-sb-box {background:var(--action);border-color:var(--action);}
+.tube-sb-chip.on .tube-sb-box::after {content:'';width:.3rem;height:.55rem;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);}
+.tube-sb-chip.on {border-color:var(--action);background:color-mix(in oklch,var(--action) 14%,transparent);}
+.tube-sb-chip:focus-visible {outline:2px solid var(--action);outline-offset:2px;}
+.tube-sb:disabled .tube-sb-chip {opacity:.55;cursor:not-allowed;}
+.tube-search-pending {display:flex;align-items:center;gap:.7rem;margin-top:1.1rem;padding:1.1rem 1.2rem;border:1px dashed var(--info);border-radius:var(--radius-card);color:var(--foreground);font-size:.9rem;scroll-margin-top:5rem;}
+.tube-search-pending .spinner-border {color:var(--info);flex-shrink:0;}
+.tube-results {scroll-margin-top:4.5rem;}

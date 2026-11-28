@@ -21,11 +21,27 @@ services:
       PORT: '8081'
       DEFAULT_THEME: dark
       ENABLE_ACCESSLOG: 'true'
-      # YouTube blocks the VPS address ("confirm you're not a bot"); go out through
-      # Cloudflare WARP (container alyonapsy-warp, attached to the external network).
-      YTDL_OPTIONS: '{"proxy":"socks5://alyonapsy-warp:1080"}'
-    networks: [default, mandrock-warp]
+      # YouTube blocks the VPS address ("confirm you're not a bot"), so traffic
+      # goes out through our own Cloudflare WARP sidecar below.
+      YTDL_OPTIONS: '{"proxy":"socks5://mandrocktube-warp:1080"}'
+    depends_on:
+      mandrocktube-warp:
+        condition: service_healthy
 
-networks:
-  mandrock-warp:
-    external: true
+  mandrocktube-warp:
+    container_name: mandrocktube-warp
+    image: mandrocktube-warp:local
+    build: ./warp
+    restart: unless-stopped
+    # No published ports: only reachable from this compose network.
+    volumes:
+      - mandrocktube-warp:/state
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 10 -x socks5h://127.0.0.1:1080 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^warp=on'"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mandrocktube-warp:
